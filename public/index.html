@@ -101,6 +101,11 @@ details.rc .rt{flex:1}
 details.rc .rp{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 details.rc .rb{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}
 details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13px;margin-bottom:8px}
+#loader{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+#loader .box{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.spin{width:44px;height:44px;border:5px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#loader .pbar{height:8px}
 </style>
 <script>
 (function(){
@@ -126,6 +131,7 @@ details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13
 </script>
 </head>
 <body>
+<div id="loader" class="hide"><div class="box"><div class="spin"></div><h1>Načítám testy</h1><div class="pbar"><i id="ldBar"></i></div><div class="muted" id="ldCnt"></div><div class="muted" id="ldMsg"></div></div></div>
 <div class="wrap">
   <div class="top"><div class="bar"><div class="fill" id="fill"></div></div><div class="stat"><span id="xp">0</span> XP</div><button id="theme" class="ghost" title="Motiv: automaticky / světlý / tmavý">Auto</button></div>
 
@@ -147,7 +153,7 @@ details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13
       <div class="seg" id="modeSeg"><button type="button" data-m="train">Procvičování</button><button type="button" data-m="exam">Celý test</button></div>
       <div id="trainBox" class="col">
         <div class="muted">10 náhodných úloh, po každé hned uvidíš správně / špatně.</div>
-        <label class="f">Ročník<select id="yearSel"></select></label>
+        <label class="f">Test<select id="yearSel"></select></label>
         <button id="start">Začít trénink (10 úloh)</button>
       </div>
       <div id="examBox" class="col hide">
@@ -549,7 +555,10 @@ async function processArch(file,say){
 }
 
 /* ---- knihovna ---- */
-const say=t=>$('msg').textContent=t;
+const say=t=>{$('msg').textContent=t;const l=$('ldMsg');if(l)l.textContent=t};
+const showLoader=n=>{$('loader').classList.remove('hide');$('ldBar').style.width='0';$('ldCnt').textContent='Test 0 z '+n};
+const loaderStep=(d,n)=>{$('ldBar').style.width=Math.round(d/n*100)+'%';$('ldCnt').textContent='Test '+Math.min(d+1,n)+' z '+n};
+const hideLoader=()=>$('loader').classList.add('hide');
 function renderLib(){
   $('list').innerHTML=lib.length?'':'Zatím prázdná.';
   lib.forEach(o=>{
@@ -560,8 +569,9 @@ function renderLib(){
     d.appendChild(b);$('list').appendChild(d);
   });
   const ys=[...new Set(lib.map(o=>o.year))].sort(),cur=$('yearSel').value;
-  $('yearSel').innerHTML='<option value="">Všechny</option>'+ys.map(y=>'<option>'+esc(y)+'</option>').join('');
-  $('yearSel').value=ys.includes(cur)?cur:'';
+  const opts=[...ys.map(y=>['y:'+y,'Ročník '+y+' (všechny verze)']),...[...lib].sort((a,b)=>a.name.localeCompare(b.name,'cs',{numeric:true})).map(o=>['t:'+o.id,o.name])];
+  $('yearSel').innerHTML='<option value="">Všechny testy</option>'+opts.map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join('');
+  $('yearSel').value=opts.some(x=>x[0]===cur)?cur:'';
   fillTests();
 }
 async function addPair(f,k,src,auto,a){
@@ -587,11 +597,13 @@ const isTest=n=>/zadani/.test(nrm(n)),isKey=n=>/reseni|klic/.test(nrm(n)),isArch
 /* PZ_2017_radny_test_zadani_02.pdf a PZ_2017_radny_test_reseni_02.pdf mají stejný klíč párování */
 const pairKey=n=>nrm(n).replace(/\.pdf$/,'').replace(/[\s_.-]*(zadani|reseni|klic|arch)(?=[\s_.-]|$)/,'').replace(/[\s.-]+/g,'_');
 const prettyName=n=>{let s=String(n).replace(/\.pdf$/i,'').replace(/[\s_.-]*(zadani|zadání)(?=[\s_.-]|$)/i,'').replace(/^PZ[_\s-]*/i,'').replace(/_/g,' ').trim();
-  return s.replace(/radny/i,'řádný').replace(/ilustracni/i,'ilustrační').replace(/nahradni/i,'náhradní').replace(/dodatecny/i,'dodatečný').replace(/\btest\b/i,'test')};
+  s=s.replace(/\s(\d{1,2})$/,' · verze $1');return s.replace(/radny/i,'řádný').replace(/ilustracni/i,'ilustrační').replace(/nahradni/i,'náhradní').replace(/dodatecny/i,'dodatečný').replace(/\btest\b/i,'test')};
 /* items: [{name, get:()=>Promise<File>}] – spáruje zadání a řešení podle jména a přidá nové testy */
 async function importItems(items,auto){
   const tests=items.filter(i=>isTest(i.name)),keys=items.filter(i=>isKey(i.name)),archs=items.filter(i=>isArch(i.name));
-  let n=0;
+  let n=0,done=0;
+  const todo=tests.filter(ti=>!lib.some(o=>o.src===pairKey(ti.name))).length;
+  if(todo)showLoader(todo);
   for(const ti of tests){
     const pk=pairKey(ti.name);
     if(lib.some(o=>o.src===pk))continue;
@@ -601,7 +613,9 @@ async function importItems(items,auto){
     if(!ai){const c=archs.filter(x=>{const kk=pairKey(x.name);return kk&&(pk.startsWith(kk)||kk.startsWith(pk))});if(c.length===1)ai=c[0]}
     try{await addPair(await ti.get(),ki?await ki.get():null,pk,auto,ai?await ai.get():null);n++}
     catch(e){say('Nepodařilo se zpracovat '+ti.name+': '+(e.message||e))}
+    loaderStep(++done,todo);
   }
+  hideLoader();
   if(!n)say(tests.length?'Všechny testy ze složky už v knihovně jsou.':'Ve složce nejsou soubory *_zadani.pdf.');
 }
 $('add').onclick=async()=>{
@@ -651,7 +665,7 @@ function setLives(){}
 function bar(){$('fill').style.width=Math.round(idx/run.length*100)+'%'}
 $('start').onclick=()=>{
   const y=$('yearSel').value;
-  let pool=[];lib.filter(o=>!y||o.year===y).forEach(o=>o.tasks.forEach(t=>pool.push({...t,name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap})));
+  let pool=[];lib.filter(o=>!y||(y.startsWith('t:')?'t:'+o.id===y:'y:'+o.year===y)).forEach(o=>o.tasks.forEach(t=>pool.push({...t,name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap})));
   if(!pool.length){say('Nejdřív přidej alespoň jeden test.');return}
   run=pool.sort(()=>Math.random()-.5).slice(0,10);idx=0;lives=5;setLives();
   $('home').classList.add('hide');$('quiz').classList.remove('hide');show();
