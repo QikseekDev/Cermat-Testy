@@ -396,15 +396,40 @@ function show(){
     $('rev').classList.add('hide');const s=$('sol');s.classList.remove('hide');
     const km=t.keyMap||{};
     const nums=x=>(String(x).replace(/(\d),(?=\d)/g,'$1.').replace(/(\d)\s+(?=\d{3}\b)/g,'$1').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number).sort((u,v)=>u-v);
-    const norm=x=>String(x).toLowerCase().replace(/[^a-z0-9á-ž]/gi,'');
+    const norm=x=>String(x).toLowerCase().replace(/²/g,'2').replace(/³/g,'3').replace(/[^a-z0-9á-ž]/gi,'');
     const clean=x=>String(x).replace(/\s*(max\.\s*)?\d+\s*b\.?\s*$/i,'').replace(/\s*a postup řešení/i,'').replace(/["„“”]/g,'').trim();
     const eqNum=(u,k)=>{
       const nu=nums(u),nk=nums(k);
       return nk.length>0&&nu.length===nk.length&&nu.every((v,i)=>Math.abs(v-nk[i])<=Math.max(1e-6,Math.abs(nk[i])*1e-6));
     };
+    const strip=x=>String(x).toLowerCase().replace(/^\s*o\s+/,'').replace(/(?<![a-zá-ž])(cm|mm|dm|km|m|g|dag|kg|t|ml|dl|l|hl|min|hod|h|s|kč|kc)(?![a-zá-ž])\s*[²³]?/g,' ').replace(/[°´']/g,'').trim();
+    const val=x=>{
+      let s=strip(x);
+      const mx=s.match(/^(-?\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+      if(mx){const n=+mx[1],f=+mx[2]/+mx[3];return n<0?n-f:n+f}
+      s=s.replace(/(\d)\s+(?=\d{3}\b)/g,'$1').replace(/,/g,'.').replace(/[×·]/g,'*').replace(/:/g,'/').replace(/\^/g,'**').replace(/(\d(?:\.\d+)?)\s*%/g,'($1/100)');
+      if(!/^[\d+\-*/().\s]+$/.test(s)||!/\d/.test(s))return null;
+      try{const v=Function('"use strict";return ('+s+')')();return Number.isFinite(v)?v:null}catch(e){return null}
+    };
+    const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+    const basicForm=x=>{
+      const s=strip(x).replace(/\s/g,'');
+      if(/^-?\d+$/.test(s))return true;
+      const f=s.match(/^(-?\d+)\/(\d+)$/);
+      return !!f&&+f[2]>1&&gcd(+f[1],+f[2])===1;
+    };
+    const needBasic=/z.{1,2}kladn.{1,2}m\s+tvar/i.test(t.text||'');
     const same=(u,k)=>{
       const alts=clean(k).split(/\bresp\.|\bnebo\b|;/i).map(z=>z.trim()).filter(Boolean);
-      return alts.some(a=>nums(a).length?eqNum(u,a):(norm(u)!==''&&norm(u)===norm(a)));
+      return alts.some(a=>{
+        const vk=val(a),vu=val(u);
+        if(vk!==null&&vu!==null){
+          if(needBasic&&!basicForm(u))return false;
+          return Math.abs(vu-vk)<=Math.max(1e-9,Math.abs(vk)*1e-6);
+        }
+        if(nums(a).length)return eqNum(u,a);
+        return norm(u)!==''&&norm(u)===norm(a);
+      });
     };
     const checks=codes.map((c,i)=>{
       const key=km[c||String(t.n)];
