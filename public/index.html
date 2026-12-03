@@ -407,7 +407,7 @@ function show(){
       let s=strip(x);
       const mx=s.match(/^(-?\d+)\s+(\d+)\s*\/\s*(\d+)$/);
       if(mx){const n=+mx[1],f=+mx[2]/+mx[3];return n<0?n-f:n+f}
-      s=s.replace(/(\d)\s+(?=\d{3}\b)/g,'$1').replace(/,/g,'.').replace(/[×·]/g,'*').replace(/:/g,'/').replace(/\^/g,'**').replace(/(\d(?:\.\d+)?)\s*%/g,'($1/100)');
+      s=s.replace(/(\d)\s+(?=\d{3}\b)/g,'$1').replace(/,/g,'.').replace(/[×·]/g,'*').replace(/:/g,'/').replace(/\^/g,'**').replace(/(\d+(?:\.\d+)?)\s*%/g,'($1/100)');
       if(!/^[\d+\-*/().\s]+$/.test(s)||!/\d/.test(s))return null;
       try{const v=Function('"use strict";return ('+s+')')();return Number.isFinite(v)?v:null}catch(e){return null}
     };
@@ -418,6 +418,7 @@ function show(){
       const f=s.match(/^(-?\d+)\/(\d+)$/);
       return !!f&&+f[2]>1&&gcd(+f[1],+f[2])===1;
     };
+    const algebra=x=>/[a-z][²³^]|(^|[^a-zá-ž])[a-z]\s*[+\-*/=]|[+\-*/=]\s*[a-z]($|[^a-zá-ž])|\d[a-z]($|[^a-zá-ž])/i.test(x);
     const needBasic=/z.{1,2}kladn.{1,2}m\s+tvar/i.test(t.text||'');
     const same=(u,k)=>{
       const alts=clean(k).split(/\bresp\.|\bnebo\b|;/i).map(z=>z.trim()).filter(Boolean);
@@ -427,7 +428,7 @@ function show(){
           if(needBasic&&!basicForm(u))return false;
           return Math.abs(vu-vk)<=Math.max(1e-9,Math.abs(vk)*1e-6);
         }
-        if(nums(a).length)return eqNum(u,a);
+        if(nums(a).length&&!algebra(a))return eqNum(u,a);
         return norm(u)!==''&&norm(u)===norm(a);
       });
     };
