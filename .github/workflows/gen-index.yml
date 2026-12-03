@@ -1,0 +1,34 @@
+name: Aktualizace cermat/index.json
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/cermat/**'
+      - '!public/cermat/index.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Vygenerovat index.json
+        run: node scripts/gen-index.js
+      - name: Commit, pokud se index změnil
+        run: |
+          if git diff --quiet -- public/cermat/index.json; then
+            echo "index.json je aktuální"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add public/cermat/index.json
+            git commit -m "Aktualizace cermat/index.json"
+            git push
+          fi
