@@ -394,15 +394,19 @@ function show(){
     const km=t.keyMap||{};
     const nums=x=>(String(x).replace(/(\d),(?=\d)/g,'$1.').replace(/(\d)\s+(?=\d{3}\b)/g,'$1').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number).sort((u,v)=>u-v);
     const norm=x=>String(x).toLowerCase().replace(/[^a-z0-9á-ž]/gi,'');
+    const clean=x=>String(x).replace(/\s*(max\.\s*)?\d+\s*b\.?\s*$/i,'').replace(/\s*a postup řešení/i,'').replace(/["„“”]/g,'').trim();
+    const eqNum=(u,k)=>{
+      const nu=nums(u),nk=nums(k);
+      return nk.length>0&&nu.length===nk.length&&nu.every((v,i)=>Math.abs(v-nk[i])<=Math.max(1e-6,Math.abs(nk[i])*1e-6));
+    };
     const same=(u,k)=>{
-      const nk=nums(k);
-      if(nk.length){const nu=nums(u);return nu.length===nk.length&&nu.every((v,i)=>Math.abs(v-nk[i])<1e-6)}
-      return norm(u)!==''&&norm(u)===norm(k);
+      const alts=clean(k).split(/\bresp\.|\bnebo\b|;/i).map(z=>z.trim()).filter(Boolean);
+      return alts.some(a=>nums(a).length?eqNum(u,a):(norm(u)!==''&&norm(u)===norm(a)));
     };
     const checks=codes.map((c,i)=>{
       const key=km[c||String(t.n)];
       if(!key||!key.answer)return{ok:null,key:null,c,my:mine[i]||''};
-      return{ok:same(mine[i]||'',key.answer),key:key.answer,c,my:mine[i]||'',pts:key.points};
+      return{ok:same(mine[i]||'',key.answer),key:clean(key.answer),c,my:mine[i]||'',pts:key.points};
     });
     let h='<h3>Kontrola</h3><div class="qtext">'+checks.map(r=>
       '<p>'+(r.c?'<b>'+esc(r.c)+':</b> ':'')+(r.ok===null?'❔ tohle jde ověřit jen ručně (postup / obrázek)'
