@@ -388,9 +388,9 @@ async function pool(list,n,fn){
 }
 const pageNums=n=>Array.from({length:n},(_,i)=>i+1);
 
-/* Pořadí zpracování stránek je záměrně jedna po druhé: souběžné načítání dělalo nedeterministické výsledky
-   (a na mobilu žralo paměť), což rozhazovalo číslování úloh. */
-const PAGE_CONC=1;
+/* Stránky se zpracovávají souběžně (max. PAGE_CONC); pool drží původní pořadí, takže výsledek je vždy stejný. */
+const PAGE_CONC=3;
+const PARSER_VERSION=3; /* zvýšit při změně zpracování PDF – zneplatní uloženou cache */
 const CTRL=/[\x01-\x08\x0b-\x1f]/;
 /* Rozbitá textová vrstva CERMATu: písmena a číslice jsou posunuté o 29 (viz níže). */
 const unshift29=t=>[...t].map(ch=>{const c=ch.charCodeAt(0);return c>=3&&c<=100?String.fromCharCode(c+29):ch}).join('');
@@ -566,6 +566,7 @@ async function processArch(file,say){
     const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
     const cx=cv.getContext('2d',{willReadFrequently:true});
     await page.render({canvasContext:cx,viewport:vp}).promise;
+    const px=cx.getImageData(0,0,cv.width,cv.height).data,PW=cv.width;
     for(const w of drawRows){
       const m=w.num?w:(marks.find(k=>Math.abs(k.y-w.y)<14)||marks.filter(k=>k.y<=w.y).pop());
       if(!m)continue;
@@ -577,7 +578,7 @@ async function processArch(file,say){
       /* konec bílého pole = první souvislý šedý pruh (pozadí archu) */
       for(let y=y0+40;y<lim;y++){
         let gray=true;
-        for(const x of xs){const d=cx.getImageData(x,y,1,1).data,mx=Math.max(d[0],d[1],d[2]),mn=Math.min(d[0],d[1],d[2]);if(mx>240||mx<195||mx-mn>10){gray=false;break}}
+        for(const x of xs){const q=(y*PW+x)*4,mx=Math.max(px[q],px[q+1],px[q+2]),mn=Math.min(px[q],px[q+1],px[q+2]);if(mx>240||mx<195||mx-mn>10){gray=false;break}}
         if(gray){if(++run>=6){y1=y-5;break}}else run=0;
       }
       if(y1-y0<80)continue;
@@ -613,9 +614,8 @@ function renderLib(){
   fillTests();
   if(typeof syncFull==='function')syncFull();
 }
-async function addPair(f,k,src,auto,a){
-  const t=await processFile(f,say,false);
-  const kr=k?await processKey(k,say).catch(()=>null):null;
+async function addPair(f,k,src,auto,a,meta){
+  const [t,kr]=await Promise.all([processFile(f,say,false),k?processKey(k,say).catch(()=>null):null]);
   let keyPages=null,keyMap=null;
   if(k&&kr){
     keyMap=kr?kr.map:null;
@@ -629,8 +629,8 @@ async function addPair(f,k,src,auto,a){
   }
   let archDraw=null;
   if(a){try{archDraw=await processArch(a,say)}catch(e){archDraw=null}}
-  const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',auto:!!auto,name:prettyName(f.name),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det,archDraw};
-  lib.push(o);if(!auto)dbPut(o);renderLib();
+  const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',auto:!!auto,name:prettyName(f.name),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det,archDraw,ver:PARSER_VERSION,files:(meta&&meta.files)||[],sig:(meta&&meta.sig)||''};
+  lib.push(o);dbPut(o);renderLib();
   say(t.det?'Hotovo: '+o.name+' – rozpoznáno '+t.tasks.length+' úloh.':o.name+': úlohy se nepodařilo oddělit, test je rozdělený po stranách.');
 }
 const nrm=n=>String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -639,6 +639,13 @@ const isTest=n=>/zadani/.test(nrm(n)),isKey=n=>/reseni|klic/.test(nrm(n)),isArch
 const pairKey=n=>nrm(n).replace(/\.pdf$/,'').replace(/[\s_.-]*(zadani|reseni|klic|arch)(?=[\s_.-]|$)/,'').replace(/[\s.-]+/g,'_');
 const prettyName=n=>{let s=String(n).replace(/\.pdf$/i,'').replace(/[\s_.-]*(zadani|zadání)(?=[\s_.-]|$)/i,'').replace(/^PZ[_\s-]*/i,'').replace(/_/g,' ').trim();
   s=s.replace(/\s(\d{1,2})$/,' · verze $1');return s.replace(/radny/i,'řádný').replace(/ilustracni/i,'ilustrační').replace(/nahradni/i,'náhradní').replace(/dodatecny/i,'dodatečný').replace(/\btest\b/i,'test')};
+/* podpis souborů na serveru (etag + velikost) – podle něj poznáme, že se PDF změnilo a cache je stará */
+const sigOf=async names=>{
+  try{
+    const p=await Promise.all(names.map(async n=>{const r=await fetch('cermat/'+encodeURIComponent(n),{method:'HEAD'});return r.ok?(r.headers.get('etag')||'')+':'+(r.headers.get('content-length')||''):''}));
+    return p.join('|');
+  }catch(e){return''}
+};
 /* items: [{name, get:()=>Promise<File>}] – spáruje zadání a řešení podle jména a přidá nové testy */
 async function importItems(items,auto){
   const tests=items.filter(i=>isTest(i.name)),keys=items.filter(i=>isKey(i.name)),archs=items.filter(i=>isArch(i.name));
@@ -650,13 +657,16 @@ async function importItems(items,auto){
     if(!ki){const c=keys.filter(x=>{const kk=pairKey(x.name);return kk&&(pk.startsWith(kk)||kk.startsWith(pk))});if(c.length===1)ki=c[0]}
     let ai=archs.find(x=>pairKey(x.name)===pk);
     if(!ai){const c=archs.filter(x=>{const kk=pairKey(x.name);return kk&&(pk.startsWith(kk)||kk.startsWith(pk))});if(c.length===1)ai=c[0]}
-    jobs.push({ti,pk,ki,ai});
+    jobs.push({ti,pk,ki,ai,files:[ti.name,ki&&ki.name,ai&&ai.name].filter(Boolean)});
   }
   const todo=jobs.length;
-  if(todo)showLoader(todo);
+  if(todo&&!lib.length)showLoader(todo);
   let n=0,done=0;
-  await pool(jobs,1,async j=>{
-    try{await addPair(await j.ti.get(),j.ki?await j.ki.get():null,j.pk,auto,j.ai?await j.ai.get():null);n++}
+  await pool(jobs,2,async j=>{
+    try{const sig=auto?await sigOf(j.files):'';
+      const [tf,kf,af]=await Promise.all([j.ti.get(),j.ki?j.ki.get():null,j.ai?j.ai.get():null]);
+      await addPair(tf,kf,j.pk,auto,af,{files:j.files,sig});n++;
+      if(n===1)hideLoader(); /* aplikace jde používat hned po prvním testu, zbytek se dočte na pozadí */}
     catch(e){say('Nepodařilo se zpracovat '+j.ti.name+': '+(e.message||e))}
     loaderStep(++done,todo);
   });
@@ -695,6 +705,14 @@ async function autoLoad(){
   names=[...new Set(names)];
   if(!names.length)return;
   const keys=new Set(names.filter(isTest).map(pairKey));
+  /* uložené (auto) testy se použijí rovnou; zahodí se jen když se změnila verze zpracování nebo PDF na serveru */
+  const stale=[];
+  await Promise.all(lib.filter(o=>o.auto&&keys.has(o.src)).map(async o=>{
+    if(o.ver!==PARSER_VERSION||!o.sig){stale.push(o);return}
+    const s=await sigOf(o.files||[]);
+    if(s&&s!==o.sig)stale.push(o);
+  }));
+  stale.forEach(o=>dbDel(o.id));lib=lib.filter(o=>!stale.includes(o));
   const old=lib.filter(o=>!o.auto&&keys.has(o.src));
   old.forEach(o=>dbDel(o.id));lib=lib.filter(o=>!old.includes(o));renderLib();
   say('Načítám testy ze složky cermat/…');
