@@ -877,7 +877,9 @@ function gradeKit(t){
     };
     const algebra=x=>/[a-z][²³^]|(^|[^a-zá-ž])[a-z]\s*[+\-*/=]|[+\-*/=]\s*[a-z]($|[^a-zá-ž])|\d[a-z]($|[^a-zá-ž])/i.test(x);
     const needBasic=/z.{1,2}kladn.{1,2}m\s+tvar/i.test(t.text||'');
+    const uni=x=>String(x).replace(/[\u2212\u2012\u2013\u2014]/g,'-').replace(/÷/g,':');
     const same=(u,k)=>{
+      u=uni(u);k=uni(k);
       const alts=clean(k).split(/\bresp\.|\bnebo\b|;/i).map(z=>z.trim()).filter(Boolean);
       return alts.some(a=>{
         const vk=val(a),vu=val(u);
