@@ -367,13 +367,15 @@ function show(){
     return;
   }
   const t=run[idx];
-  const type=t.type||'result';
+  let type=t.type||'result',forceAN=false;
+  const ks=Object.keys(t.keyMap||{}).filter(k=>k===String(t.n)||k.indexOf(t.n+'.')===0).map(k=>(t.keyMap[k].answer||'').trim()).filter(Boolean);
+  if(/nikoli\s*\(?N\b/i.test(t.text||'')||(ks.length>1&&ks.every(a=>/^[AN]$/.test(a))&&ks.includes('N'))){type='mc';forceAN=true}
   const subs=subsOf(t),codes=subs.length>1?subs:[''];
   const lab=c=>c?'<div class="sublab">Podúloha '+esc(c)+'</div>':'';
   const wrap=(c,inner)=>c?'<div class="sub">'+lab(c)+inner+'</div>':inner;
   let widget='';
   if(type==='mc'){
-    const letters=/\bF\)/.test(t.text||'')?['A','B','C','D','E','F']:['A','B','C','D','E'];
+    const letters=forceAN?['A','N']:/\bF\)/.test(t.text||'')?['A','B','C','D','E','F']:['A','B','C','D','E'];
     widget=codes.map(c=>wrap(c,'<div class="choices mcrow">'+letters.map(l=>'<button class="opt" data-l="'+l+'">'+l+'</button>').join('')+'</div>')).join('');
   }
   else if(type==='yesno')
