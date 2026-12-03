@@ -478,19 +478,25 @@ async function addPair(f,k,src,auto){
       else if(!t.tasks.some(x=>x.key))keyPages=kk.pageImgs;
     }
   }
-  const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',auto:!!auto,name:f.name.replace(/\.pdf$/i,'').replace(/_zadani/i,''),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det};
+  const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',auto:!!auto,name:prettyName(f.name),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det};
   lib.push(o);if(!auto)dbPut(o);renderLib();
   say(t.det?'Hotovo: '+o.name+' – rozpoznáno '+t.tasks.length+' úloh.':o.name+': úlohy se nepodařilo oddělit, test je rozdělený po stranách.');
 }
-const pairKey=n=>n.replace(/\.pdf$/i,'').toLowerCase().replace(/_(zadani|reseni)/,'');
+const nrm=n=>String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const isTest=n=>/zadani/.test(nrm(n)),isKey=n=>/reseni|klic/.test(nrm(n));
+/* PZ_2017_radny_test_zadani_02.pdf a PZ_2017_radny_test_reseni_02.pdf mají stejný klíč párování */
+const pairKey=n=>nrm(n).replace(/\.pdf$/,'').replace(/[\s_.-]*(zadani|reseni|klic)(?=[\s_.-]|$)/,'').replace(/[\s.-]+/g,'_');
+const prettyName=n=>{let s=String(n).replace(/\.pdf$/i,'').replace(/[\s_.-]*(zadani|zadání)(?=[\s_.-]|$)/i,'').replace(/^PZ[_\s-]*/i,'').replace(/_/g,' ').trim();
+  return s.replace(/radny/i,'řádný').replace(/ilustracni/i,'ilustrační').replace(/nahradni/i,'náhradní').replace(/dodatecny/i,'dodatečný').replace(/\btest\b/i,'test')};
 /* items: [{name, get:()=>Promise<File>}] – spáruje zadání a řešení podle jména a přidá nové testy */
 async function importItems(items,auto){
-  const tests=items.filter(i=>/zadani/i.test(i.name)),keys=items.filter(i=>/reseni/i.test(i.name));
+  const tests=items.filter(i=>isTest(i.name)),keys=items.filter(i=>isKey(i.name));
   let n=0;
   for(const ti of tests){
     const pk=pairKey(ti.name);
     if(lib.some(o=>o.src===pk))continue;
-    const ki=keys.find(x=>pairKey(x.name)===pk);
+    let ki=keys.find(x=>pairKey(x.name)===pk);
+    if(!ki){const c=keys.filter(x=>{const kk=pairKey(x.name);return kk&&(pk.startsWith(kk)||kk.startsWith(pk))});if(c.length===1)ki=c[0]}
     try{await addPair(await ti.get(),ki?await ki.get():null,pk,auto);n++}
     catch(e){say('Nepodařilo se zpracovat '+ti.name+': '+(e.message||e))}
   }
@@ -527,7 +533,7 @@ async function autoLoad(){
   }
   names=[...new Set(names)];
   if(!names.length)return;
-  const keys=new Set(names.filter(n=>/zadani/i.test(n)).map(pairKey));
+  const keys=new Set(names.filter(isTest).map(pairKey));
   const old=lib.filter(o=>!o.auto&&keys.has(o.src));
   old.forEach(o=>dbDel(o.id));lib=lib.filter(o=>!old.includes(o));renderLib();
   say('Načítám testy ze složky cermat/…');
