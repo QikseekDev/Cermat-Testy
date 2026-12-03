@@ -911,6 +911,7 @@ function refreshNav(){
   if(!ex)return;
   $('fill').style.width=Math.round(ex.tasks.filter(answered).length/ex.tasks.length*100)+'%';
   document.querySelectorAll('#exNav .nv').forEach((b,k)=>b.classList.toggle('ok',answered(ex.tasks[k])));
+  saveEx();
 }
 function updT(){
   const el=$('exT');if(!el||!ex)return;
@@ -944,17 +945,30 @@ function archBox(t,inSheet){
   if(inSheet)el.querySelector('.golink').onclick=()=>{ex.i=ex.tasks.indexOf(t);ex.view='task';showEx();window.scrollTo(0,0)};
   return el;
 }
-function startExam(o,timed){
+const EXKEY='cm_exam';
+function saveEx(){if(!ex)return;try{localStorage.setItem(EXKEY,JSON.stringify({src:ex.o.src,i:ex.i,view:ex.view,timed:ex.timed,el:Date.now()-ex.t0,ans:ex.ans}))}catch(e){}}
+function loadEx(src){try{const s=JSON.parse(localStorage.getItem(EXKEY)||'null');return s&&s.src===src&&s.ans?s:null}catch(e){return null}}
+function clearEx(){try{localStorage.removeItem(EXKEY)}catch(e){}}
+function startExam(o,timed,fresh){
   if(!o||!o.tasks.length){say('Nejdřív přidej test do knihovny.');return}
   if(ex&&ex.tick)clearInterval(ex.tick);
+  let sv=fresh?null:loadEx(o.src);
+  if(sv&&!Object.values(sv.ans).some(a=>(a.v||[]).some(x=>x)||(a.s||[]).some(x=>x&&x.trim())||(a.ops||[]).length))sv=null;
+  if(sv&&!confirm('Máš rozepsaný test „'+o.name+'“. Pokračovat tam, kde jsi skončil? (Zrušit = začít znovu)'))sv=null;
+  if(!sv)clearEx();
   const tasks=o.tasks.map(t=>({...t,name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap,arch:(o.archDraw||{})[t.n]||''}));
   ex={o,tasks,meta:{},ans:{},i:0,view:'task',t0:Date.now(),timed:!!timed,tick:null,warned:0};
   tasks.forEach(t=>{const m=taskMeta(t);ex.meta[t.n]=m;ex.ans[t.n]={v:m.codes.map(()=>''),s:m.codes.map(()=>''),ops:[]}});
+  if(sv){
+    ex.timed=!!sv.timed;ex.view=sv.view==='sheet'?'sheet':'task';ex.i=Math.max(0,Math.min(+sv.i||0,tasks.length-1));ex.t0=Date.now()-(+sv.el||0);
+    tasks.forEach(t=>{const a=sv.ans[t.n],c=ex.ans[t.n];if(a&&a.v&&a.v.length===c.v.length)ex.ans[t.n]={v:a.v,s:(a.s&&a.s.length===c.s.length)?a.s:c.s,ops:a.ops||[]}});
+  }
   $('home').classList.add('hide');$('quiz').classList.remove('hide');
   ex.tick=setInterval(updT,1000);
   showEx();window.scrollTo(0,0);
 }
 function exitExam(){
+  clearEx();
   if(ex&&ex.tick)clearInterval(ex.tick);
   ex=null;$('quiz').innerHTML='';$('quiz').classList.add('hide');$('home').classList.remove('hide');$('fill').style.width='0';window.scrollTo(0,0);
 }
@@ -1006,6 +1020,7 @@ async function judgeOffscreen(t,st){
   return{ai,img};
 }
 async function finishEx(){
+  clearEx();
   clearInterval(ex.tick);
   $('quiz').innerHTML='<div class="card center"><h1>Vyhodnocuji…</h1><div class="muted" id="exProg">Kontroluji odpovědi</div></div>';
   window.scrollTo(0,0);
@@ -1070,7 +1085,7 @@ function renderResults(out){
       row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');c.man=+b.dataset.l;refresh()});
     });
   });
-  $('exAgain').onclick=()=>startExam(ex.o,ex.timed);
+  $('exAgain').onclick=()=>startExam(ex.o,ex.timed,true);
   $('exDone').onclick=()=>{
     const g=out.reduce((s,r)=>s+r.checks.filter(c=>earned(c)>0).length,0);
     xp+=g*10;$('xp').textContent=xp;try{localStorage.setItem('cm_xp',JSON.stringify(xp))}catch(e){}
