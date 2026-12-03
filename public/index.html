@@ -388,41 +388,54 @@ async function pool(list,n,fn){
 }
 const pageNums=n=>Array.from({length:n},(_,i)=>i+1);
 
+/* Pořadí zpracování stránek je záměrně jedna po druhé: souběžné načítání dělalo nedeterministické výsledky
+   (a na mobilu žralo paměť), což rozhazovalo číslování úloh. */
+const PAGE_CONC=1;
+const CTRL=/[\x01-\x08\x0b-\x1f]/;
+/* Rozbitá textová vrstva CERMATu: písmena a číslice jsou posunuté o 29 (viz níže). */
+const unshift29=t=>[...t].map(ch=>{const c=ch.charCodeAt(0);return c>=3&&c<=100?String.fromCharCode(c+29):ch}).join('');
+
 async function processFile(file,say,keepPages){
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
-  const res=await pool(pageNums(pdf.numPages),3,async p=>{
+  /* První strana zadání (pokyny) se vůbec nenačítá – ani nerenderuje, ani nečte. Jinak se posune číslování stran/úloh. */
+  const first=pdf.numPages>1?2:1;
+  const res=await pool(Array.from({length:pdf.numPages-first+1},(_,i)=>i+first),PAGE_CONC,async p=>{
     say(file.name+': strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
     const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
     await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-    const raw=[];
-    if(p>1){
-      const tc=await page.getTextContent();
-      for(const it of tc.items){
-        if(!it.str.trim())continue;
-        const[x,y]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);
-        raw.push({page:p-1,x,y,h:it.height||8,ph:vp.height,o:it.str});
-      }
+    const tc=await page.getTextContent(),its=[];
+    for(const it of tc.items){
+      if(!it.str.trim())continue;
+      const[x,y]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);
+      its.push({x,y,h:it.height||8,o:it.str});
     }
+    /* Rozbitost se posuzuje PO STRANĚ (ne pro celý PDF): jediný řídicí znak v patičce nesmí rozbít normální text,
+       jinak se „13“ přečte jako písmena a úlohy se nenajdou. */
+    const bad=its.filter(r=>CTRL.test(r.o)).length,garbled=its.length>0&&bad/its.length>=.25;
+    const raw=its.map(r=>({page:p-first,x:r.x,y:r.y,h:r.h,ph:vp.height,o:r.o,s:(garbled?unshift29(r.o):r.o).trim()}));
     return{c,raw};
   });
   const pages=res.map(r=>r.c),raw=[];
   res.forEach(r=>{for(const it of r.raw)raw.push(it)});
   const W=pages.length?pages[0].width:0;
-  /* Testy CERMATu mají rozbitou textovou vrstvu (kódy glyfů místo písmen, řídicí znaky místo číslic):
-     písmena a číslice jsou posunuté o 29. Rozpoznáme to a opravíme, OCR není potřeba. */
-  const garbled=raw.some(r=>/[\x01-\x08\x0b-\x1f]/.test(r.o));
-  const dec=t=>garbled?[...t].map(ch=>{const c=ch.charCodeAt(0);return c>=3&&c<=100?String.fromCharCode(c+29):ch}).join(''):t;
-  raw.forEach(r=>r.s=dec(r.o).trim());
   const bodyHs=raw.filter(r=>r.s.length>18).map(r=>r.h).sort((a,b)=>a-b);
   const bodyH=bodyHs.length?bodyHs[Math.floor(bodyHs.length/2)]:9;
-  const ev=[];let end=null,exp=1,nm=0;
-  for(const r of raw){
-    const o={page:r.page,y:Math.max(0,r.y-r.h*2-6)};
+  /* kandidáti na číslo úlohy: izolované (nebo větší) číslo úplně vlevo v sloupci s čísly úloh (x ≈ 12 % šířky);
+     odpovědi A) B) a „5 cm“ začínají víc vpravo (≈ 18 %), takže se nepletou */
+  const cand=raw.map(r=>{
     const m=r.s.match(/^(\d{1,2})(?:\s|$)/);
+    if(!m)return 0;
     const isolated=r.s.length<=3,bigger=r.h>=bodyH*1.2;
-    if(m&&+m[1]>=exp&&+m[1]<=exp+3&&r.x<W*.18&&r.y>r.ph*.06&&r.y<r.ph*.94&&(isolated||bigger)){
-      ev.push({...o,t:'m',num:+m[1]});exp=+m[1]+1;nm++;
+    return(r.x<W*.15&&r.y>r.ph*.06&&r.y<r.ph*.94&&(isolated||bigger))?+m[1]:0;
+  });
+  const ev=[];let end=null,exp=1,nm=0;
+  for(let k=0;k<raw.length;k++){
+    const r=raw[k],num=cand[k];
+    const o={page:r.page,y:Math.max(0,r.y-r.h*2-6)};
+    /* očekávané číslo bereme přednostně; přeskok (chybějící úloha) jen když se očekávané číslo už dál nevyskytuje */
+    if(num&&(num===exp||(num>exp&&num<=exp+3&&!cand.slice(k+1).some(z=>z===exp)))){
+      ev.push({...o,t:'m',num});exp=num+1;nm++;
     }else if(/CHOZ.{0,2}\s*TEXT/i.test(r.s))ev.push({...o,t:'v'});
     else if(/^ZKONTROLUJTE/i.test(r.s)&&!end)end=o;
   }
@@ -450,7 +463,7 @@ async function processFile(file,say,keepPages){
       }
     });
     tasks.forEach(t=>{if(!keepPages)t.type=classify(t.text)});
-  }else pages.slice(1).forEach((c,i)=>tasks.push({n:i+1,img:c.toDataURL('image/jpeg',.8),text:'',type:'result'}));
+  }else pages.forEach((c,i)=>tasks.push({n:i+1,img:c.toDataURL('image/jpeg',.8),text:'',type:'result'}));
   return{tasks,det,pageImgs:keepPages?pages.map(c=>c.toDataURL('image/jpeg',.7)):null};
 }
 
@@ -460,7 +473,7 @@ async function processFile(file,say,keepPages){
 async function processKey(file,say){
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
   const items=[],cv={};
-  const res=await pool(pageNums(pdf.numPages),3,async p=>{
+  const res=await pool(pageNums(pdf.numPages),PAGE_CONC,async p=>{
     say(file.name+': čtu klíč, strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
     const cc=document.createElement('canvas');cc.width=vp.width;cc.height=vp.height;
@@ -527,32 +540,37 @@ async function processKey(file,say){
    Ořez je přes celou šířku strany, takže zůstane měřítko 1 : 1 (A4 = 21 cm) a pravítko měří správně. */
 async function processArch(file,say){
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out={};
-  const res=await pool(pageNums(pdf.numPages),2,async p=>{
+  const DRAW_RE=/obt.{1,2}hn.{1,2}te|propisovac/i;
+  const lead=t=>{const m=t.match(/^(\d{1,2})(?=\s|$)/);return m?+m[1]:0};
+  const res=await pool(pageNums(pdf.numPages),PAGE_CONC,async p=>{
     const part={};
     say(file.name+': čtu arch, strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
+    /* 1) Jen textová vrstva (žádné OCR, žádný render): zjistíme, jestli je na straně vůbec rýsování. */
+    const tc=await page.getTextContent(),raw=[];
+    for(const it of tc.items){
+      const o=it.str;if(!o||!o.trim())continue;
+      const[x,y]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);
+      raw.push({x,y,o:o.trim(),d:unshift29(o).trim()});
+    }
+    const rows=[];
+    for(const r of raw){let w=rows.find(z=>Math.abs(z.y-r.y)<10);if(!w){w={y:r.y,it:[]};rows.push(w)}w.it.push(r)}
+    rows.sort((a,b)=>a.y-b.y);
+    /* každý řádek čteme dvakrát: tak jak je, a s posunem o 29 (rozbité fonty). Normální text se tím nerozbije. */
+    rows.forEach(w=>{w.it.sort((a,b)=>a.x-b.x);w.txt=w.it.map(i=>i.o).join(' ').replace(/\s+/g,' ');w.dtxt=w.it.map(i=>i.d).join(' ').replace(/\s+/g,' ');
+      w.num=w.it[0].x<vp.width*.2?(lead(w.txt)||lead(w.dtxt)):0});
+    const drawRows=rows.filter(w=>DRAW_RE.test(w.txt)||DRAW_RE.test(w.dtxt));
+    if(!drawRows.length)return part; /* strana bez rýsování (např. odpovědní strana 4/4) – nic dalšího se nedělá */
+    /* 2) Číslo úlohy: buď přímo na začátku řádku („10 Obtáhněte…“ v jednom textovém úseku), nebo nejbližší číslo nad ním. */
+    const marks=rows.filter(w=>w.num);
     const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
     const cx=cv.getContext('2d',{willReadFrequently:true});
     await page.render({canvasContext:cx,viewport:vp}).promise;
-    const tc=await page.getTextContent(),raw=[];
-    for(const it of tc.items){
-      if(!it.str)continue;
-      const[x,y]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);
-      raw.push({x,y,o:it.str});
-    }
-    const garbled=raw.some(r=>/[\x01-\x08\x0b-\x1f]/.test(r.o));
-    const dec=t=>garbled?[...t].map(ch=>{const c=ch.charCodeAt(0);return c>=3&&c<=100?String.fromCharCode(c+29):ch}).join(''):t;
-    raw.forEach(r=>r.s=dec(r.o).trim());
-    const rows=[];
-    for(const r of raw){if(!r.s)continue;let w=rows.find(z=>Math.abs(z.y-r.y)<10);if(!w){w={y:r.y,it:[]};rows.push(w)}w.it.push(r)}
-    rows.sort((a,b)=>a.y-b.y);
-    rows.forEach(w=>{w.it.sort((a,b)=>a.x-b.x);w.txt=w.it.map(i=>i.s).join(' ')});
-    const marks=rows.filter(w=>/^\d{1,2}$/.test(w.it[0].s)&&w.it[0].x<vp.width*.2);
-    for(const w of rows){
-      if(!/obt.{1,2}hn.{1,2}te|propisovac/i.test(w.txt))continue;
-      const m=marks.find(k=>Math.abs(k.y-w.y)<14)||marks.filter(k=>k.y<=w.y).pop();
+    for(const w of drawRows){
+      const m=w.num?w:(marks.find(k=>Math.abs(k.y-w.y)<14)||marks.filter(k=>k.y<=w.y).pop());
       if(!m)continue;
-      const num=+m.it[0].s,next=marks.find(k=>k.y>m.y+20);
+      const num=m.num,next=marks.find(k=>k.y>m.y+20);
+      if(part[num])continue;
       const y0=Math.round(w.y+10),lim=Math.round(next?next.y-14:vp.height*.96);
       let y1=lim,run=0;
       const xs=[.3,.5,.7].map(f=>Math.round(vp.width*f));
@@ -596,7 +614,8 @@ function renderLib(){
   if(typeof syncFull==='function')syncFull();
 }
 async function addPair(f,k,src,auto,a){
-  const [t,kr]=await Promise.all([processFile(f,say,false),k?processKey(k,say).catch(()=>null):null]);
+  const t=await processFile(f,say,false);
+  const kr=k?await processKey(k,say).catch(()=>null):null;
   let keyPages=null,keyMap=null;
   if(k&&kr){
     keyMap=kr?kr.map:null;
@@ -636,7 +655,7 @@ async function importItems(items,auto){
   const todo=jobs.length;
   if(todo)showLoader(todo);
   let n=0,done=0;
-  await pool(jobs,2,async j=>{
+  await pool(jobs,1,async j=>{
     try{await addPair(await j.ti.get(),j.ki?await j.ki.get():null,j.pk,auto,j.ai?await j.ai.get():null);n++}
     catch(e){say('Nepodařilo se zpracovat '+j.ti.name+': '+(e.message||e))}
     loaderStep(++done,todo);
