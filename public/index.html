@@ -129,6 +129,7 @@ details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13
   });
 })();
 </script>
+<script type="importmap">{"imports":{"onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/dist/ort.wasm.min.mjs"}}</script>
 </head>
 <body>
 <div id="loader" class="hide"><div class="box"><div class="spin"></div><h1>Načítám testy</h1><div class="pbar"><i id="ldBar"></i></div><div class="muted" id="ldCnt"></div><div class="muted" id="ldMsg"></div></div></div>
@@ -172,6 +173,7 @@ details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="handwriting.js"></script>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const $=id=>document.getElementById(id);
@@ -754,9 +756,10 @@ const DRAWHTML='<div class="draw"><div class="dtools">'
 function initDraw(root,bgSrc){
   document.body.style.overflow='';
   const bg=root.querySelector('.dbg'),fg=root.querySelector('.dfg'),inner=root.querySelector('.dinner'),stage=root.querySelector('.dstage'),info=root.querySelector('.dinfo'),rad=root.querySelector('.drad');
-  let tool='pen',ops=[],cur=null,z=1,ready=Promise.resolve();
+  let tool='pen',ops=[],cur=null,z=1,ready=Promise.resolve(),lbl=[],lblT=null;
   const chg=()=>{if(root.__onchange)root.__onchange()};
   const g=fg.getContext('2d'),LW=3;
+  if(window.HW&&HW.on()&&rad&&!root.closest('[style*="-9999"]'))HW.attachField(rad,{mode:'number',popover:true,after:root.querySelector('.dtools')});
   const size=(w,h)=>{bg.width=fg.width=w;bg.height=fg.height=h};
   size(1190,900);
   const fillBg=im=>{const c=bg.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,bg.width,bg.height);if(im)c.drawImage(im,0,0)};
@@ -765,19 +768,19 @@ function initDraw(root,bgSrc){
   if(bgSrc)ready=new Promise(res=>{const im=new Image();im.onload=()=>{size(im.naturalWidth,im.naturalHeight);fillBg(im);render();res()};im.onerror=()=>res();im.src=bgSrc});
   function one(o,gx){gx=gx||g;
     gx.globalCompositeOperation=o.t==='erase'?'destination-out':'source-over';
-    gx.strokeStyle=gx.fillStyle='#111';gx.lineWidth=o.t==='erase'?30:LW;gx.lineCap='round';gx.lineJoin='round';
-    if(o.t==='pen'||o.t==='erase'){gx.beginPath();o.p.forEach((q,i)=>i?gx.lineTo(q[0],q[1]):gx.moveTo(q[0],q[1]));if(o.p.length===1)gx.lineTo(o.p[0][0]+.1,o.p[0][1]);gx.stroke()}
+    gx.strokeStyle=gx.fillStyle=o.t==='hwl'?'#1cb0f6':'#111';gx.lineWidth=o.t==='erase'?30:LW;gx.lineCap='round';gx.lineJoin='round';
+    if(o.t==='pen'||o.t==='erase'||o.t==='hwl'){gx.beginPath();o.p.forEach((q,i)=>i?gx.lineTo(q[0],q[1]):gx.moveTo(q[0],q[1]));if(o.p.length===1)gx.lineTo(o.p[0][0]+.1,o.p[0][1]);gx.stroke()}
     else if(o.t==='line'){gx.beginPath();gx.moveTo(o.a[0],o.a[1]);gx.lineTo(o.b[0],o.b[1]);gx.stroke()}
     else if(o.t==='circle'){gx.beginPath();gx.arc(o.c[0],o.c[1],Math.max(o.r,.5),0,Math.PI*2);gx.stroke();gx.beginPath();gx.arc(o.c[0],o.c[1],3,0,7);gx.fill()}
     else if(o.t==='text'){gx.font='italic 700 38px sans-serif';gx.fillText(o.s,o.p[0],o.p[1])}
     gx.globalCompositeOperation='source-over';
   }
-  function render(){g.clearRect(0,0,fg.width,fg.height);for(const o of ops)one(o);if(cur&&cur.t!=='pan')one(cur)}
+  function render(){g.clearRect(0,0,fg.width,fg.height);for(const o of ops)one(o);for(const o of lbl)one(o);if(cur&&cur.t!=='pan')one(cur)}
   const pos=e=>{const r=fg.getBoundingClientRect();return[(e.clientX-r.left)*fg.width/r.width,(e.clientY-r.top)*fg.height/r.height]};
   fg.onpointerdown=e=>{
     e.preventDefault();fg.setPointerCapture(e.pointerId);const p=pos(e);
     if(tool==='pan'){cur={t:'pan',x:e.clientX,y:e.clientY};return}
-    if(tool==='text'){const s=prompt('Popisek (např. S, k, A):');if(s){ops.push({t:'text',p:p,s:s});render();chg()}return}
+    if(tool==='text'){if(window.HW&&HW.on()){clearTimeout(lblT);cur={t:'hwl',p:[p]};render();return}askLbl(p);return}
     if(tool==='pen'||tool==='erase')cur={t:tool,p:[p]};
     else if(tool==='ruler')cur={t:'line',a:p,b:p};
     else if(tool==='compass'){const r=parseFloat(rad.value);if(r>0){ops.push({t:'circle',c:p,r:r*px()});info.textContent='Kružnice, r = '+r+' cm';render();chg();return}cur={t:'circle',c:p,r:0}}
@@ -787,12 +790,14 @@ function initDraw(root,bgSrc){
     if(!cur)return;
     if(cur.t==='pan'){stage.scrollLeft-=e.clientX-cur.x;stage.scrollTop-=e.clientY-cur.y;cur.x=e.clientX;cur.y=e.clientY;return}
     const p=pos(e);
-    if(cur.t==='pen'||cur.t==='erase')cur.p.push(p);
+    if(cur.t==='pen'||cur.t==='erase'||cur.t==='hwl')cur.p.push(p);
     else if(cur.t==='line'){cur.b=p;info.textContent='Délka: '+(Math.hypot(p[0]-cur.a[0],p[1]-cur.a[1])/px()).toFixed(1)+' cm'}
     else if(cur.t==='circle'){cur.r=Math.hypot(p[0]-cur.c[0],p[1]-cur.c[1]);info.textContent='Poloměr: '+(cur.r/px()).toFixed(1)+' cm'}
     render();
   };
-  const end=()=>{if(cur){const was=cur.t!=='pan';if(was)ops.push(cur);cur=null;render();if(was)chg()}};
+  const askLbl=p=>{const s=prompt('Popisek (např. S, k, A):');if(s){ops.push({t:'text',p:p,s:s});render();chg()}};
+  const armLbl=()=>{clearTimeout(lblT);lblT=setTimeout(async()=>{const sk=lbl.map(o=>o.p);lbl=[];render();if(!sk.length)return;const xs=[],ys=[];sk.forEach(a=>a.forEach(q=>{xs.push(q[0]);ys.push(q[1])}));const at=[Math.min.apply(null,xs),Math.max.apply(null,ys)];let s='';try{s=await HW.recognize(sk,'auto')}catch(e){}if(s){ops.push({t:'text',p:at,s:s});render();chg()}else askLbl(at)},1100)};
+  const end=()=>{if(cur){if(cur.t==='hwl'){lbl.push(cur);cur=null;render();armLbl();return}const was=cur.t!=='pan';if(was)ops.push(cur);cur=null;render();if(was)chg()}};
   fg.onpointerup=end;fg.onpointercancel=end;
   root.querySelectorAll('.dt').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;root.querySelectorAll('.dt').forEach(x=>x.classList.toggle('sel',x===b))});
   const setZ=v=>{z=Math.min(4,Math.max(1,v));inner.style.width=(z*100)+'%'};
@@ -922,6 +927,7 @@ function show(){
   if(type==='mc')q.querySelectorAll('.mcrow').forEach(row=>row.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{row.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
   if(type==='yesno')q.querySelectorAll('.ynrow').forEach(row=>row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
 
+  if(window.HW)HW.enhance(q);
   $('rev').onclick=async()=>{
     const mine=[...q.querySelectorAll(type==='mc'?'.mcrow':type==='yesno'?'.ynrow':'.ansVal')].map(el=>
       type==='mc'||type==='yesno'?((el.querySelector('.sel')||{}).dataset||{}).l||'':el.value.trim());
@@ -947,6 +953,7 @@ function show(){
     if(unk.length)h+='<h3>'+(type==='draw'?'Posuď kresbu sám':'Tyhle podúlohy posuď sám')+'</h3>'+agrid(unk.map(r=>r.c||''),[{l:'1',t:'DOBŘE'},{l:'0',t:'ŠPATNĚ'}],'ynrow man','yn');
     h+='<div class="chip" id="gain" style="align-self:center">+'+okN*10+' XP</div><button id="nx">Další úloha</button>';
     s.innerHTML=h;
+    if(window.HW)HW.enhance(s);
     if($('keyImgTog'))$('keyImgTog').onclick=()=>{$('keyImg').classList.toggle('hide')};
     if($('keyPgTog'))$('keyPgTog').onclick=()=>{$('keyPg').classList.toggle('hide')};
     const man=()=>[...s.querySelectorAll('.man')].filter(r=>{const x=r.querySelector('.sel');return x&&x.dataset.l==='1'}).length;
@@ -960,7 +967,7 @@ function show(){
 /* ===== Celý test se záznamovým archem ===== */
 let ex=null;
 const EXAM_MIN=70;
-const answered=t=>{const s=ex.ans[t.n];return s.v.some(x=>x)||s.s.some(x=>x&&x.trim())||s.ops.length>0};
+const answered=t=>{const s=ex.ans[t.n];return s.v.some(x=>x)||s.s.some(x=>x&&x.trim())||(s.h||[]).some(x=>x&&x.s&&x.s.length)||s.ops.length>0};
 const fmtT=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function fillTests(){
   const s=$('testSel'),cur=s.value;
@@ -1010,6 +1017,7 @@ function archBox(t,inSheet){
     el.querySelectorAll('.ansVal').forEach((inp,i)=>{inp.value=st.v[i]||'';inp.oninput=()=>{st.v[i]=inp.value.trim();refreshNav()}});
     el.querySelectorAll('.ansSteps').forEach((ta,i)=>{ta.value=st.s[i]||'';ta.oninput=()=>{st.s[i]=ta.value;refreshNav()}});
   }
+  if(window.HW)HW.enhance(el,{ink:{get:i=>st.h[i]||null,set:(i,v)=>{st.h[i]=v;refreshNav()}}});
   if(inSheet)el.querySelector('.golink').onclick=()=>{ex.i=ex.tasks.indexOf(t);ex.view='task';showEx();window.scrollTo(0,0)};
   return el;
 }
@@ -1021,15 +1029,15 @@ function startExam(o,timed,fresh){
   if(!o||!o.tasks.length){say('Nejdřív přidej test do knihovny.');return}
   if(ex&&ex.tick)clearInterval(ex.tick);
   let sv=fresh?null:loadEx(o.src);
-  if(sv&&!Object.values(sv.ans).some(a=>(a.v||[]).some(x=>x)||(a.s||[]).some(x=>x&&x.trim())||(a.ops||[]).length))sv=null;
+  if(sv&&!Object.values(sv.ans).some(a=>(a.v||[]).some(x=>x)||(a.s||[]).some(x=>x&&x.trim())||(a.ops||[]).length||(a.h||[]).some(x=>x&&x.s&&x.s.length)))sv=null;
   if(sv&&!confirm('Máš rozepsaný test „'+o.name+'“. Pokračovat tam, kde jsi skončil? (Zrušit = začít znovu)'))sv=null;
   if(!sv)clearEx();
   const tasks=o.tasks.map(t=>({...t,name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap,arch:(o.archDraw||{})[t.n]||''}));
   ex={o,tasks,meta:{},ans:{},i:0,view:'task',t0:Date.now(),timed:!!timed,tick:null,warned:0};
-  tasks.forEach(t=>{const m=taskMeta(t);ex.meta[t.n]=m;ex.ans[t.n]={v:m.codes.map(()=>''),s:m.codes.map(()=>''),ops:[]}});
+  tasks.forEach(t=>{const m=taskMeta(t);ex.meta[t.n]=m;ex.ans[t.n]={v:m.codes.map(()=>''),s:m.codes.map(()=>''),h:m.codes.map(()=>''),ops:[]}});
   if(sv){
     ex.timed=!!sv.timed;ex.view=sv.view==='sheet'?'sheet':'task';ex.i=Math.max(0,Math.min(+sv.i||0,tasks.length-1));ex.t0=Date.now()-(+sv.el||0);
-    tasks.forEach(t=>{const a=sv.ans[t.n],c=ex.ans[t.n];if(a&&a.v&&a.v.length===c.v.length)ex.ans[t.n]={v:a.v,s:(a.s&&a.s.length===c.s.length)?a.s:c.s,ops:a.ops||[]}});
+    tasks.forEach(t=>{const a=sv.ans[t.n],c=ex.ans[t.n];if(a&&a.v&&a.v.length===c.v.length)ex.ans[t.n]={v:a.v,s:(a.s&&a.s.length===c.s.length)?a.s:c.s,h:(a.h&&a.h.length===c.h.length)?a.h:c.h,ops:a.ops||[]}});
   }
   $('home').classList.add('hide');$('quiz').classList.remove('hide');
   ex.tick=setInterval(updT,1000);
@@ -1122,6 +1130,8 @@ function renderResults(out){
     b+='<img class="pg" src="'+t.img+'" alt="Zadání úlohy"><div class="qtext">'+r.checks.map(line).join('')+'</div>';
     const steps=r.st.s.map((s,i)=>s&&s.trim()?'<p class="muted"><b>Tvůj postup'+(r.meta.codes[i]?' ('+esc(r.meta.codes[i])+')':'')+':</b> '+esc(s).replace(/\n/g,'<br>')+'</p>':'').join('');
     if(steps)b+='<div class="qtext">'+steps+'</div>';
+    const inks=(r.st.h||[]).map((hh,i)=>{const u=window.HW&&HW.renderInk(hh);return u?'<div class="muted">Tvůj postup rukou'+(r.meta.codes[i]?' ('+esc(r.meta.codes[i])+')':'')+'</div><img class="pg" src="'+u+'" alt="Tvůj postup">':''}).join('');
+    if(inks)b+=inks;
     if(r.img)b+='<div class="muted">Tvoje kresba (červeně)</div><img class="pg" src="'+r.img+'" alt="Tvoje kresba">';
     if(t.key)b+='<details class="kd"><summary>Klíč k této úloze</summary><img class="pg" src="'+t.key+'" alt="Klíč řešení"></details>';
     if(t.keyPages)b+='<details class="kd"><summary>Celý arch řešení</summary><div class="col">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Arch řešení">').join('')+'</div></details>';
@@ -1159,6 +1169,7 @@ function renderResults(out){
     xp+=g*10;$('xp').textContent=xp;try{localStorage.setItem('cm_xp',JSON.stringify(xp))}catch(e){}
     exitExam();
   };
+  if(window.HW)HW.enhance(q);
   refresh();window.scrollTo(0,0);
 }
 function setMode(m){
@@ -1178,6 +1189,7 @@ $('startFull').onclick=()=>{const o=lib.find(x=>'t:'+x.id===$('yearSel').value);
 $('startExam').onclick=()=>startExam(lib.find(o=>o.id===$('testSel').value),$('timed').checked);
 setMode(ls('cm_mode')||'train');
 
+if(window.HW)HW.onToggle=()=>{if(ex&&$('exBody'))showEx()};
 dbAll().then(a=>{lib=a;renderLib();autoLoad()});
 renderLib();
 </script>
