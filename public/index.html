@@ -117,6 +117,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/p
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lib=[],xp=0,lives=5,run=[],idx=0;
+/* v klíči je za odpovědí ještě "3 podúlohy 4 b." / "max. 2 b." – odříznout */
+const cleanAns=x=>String(x||'').replace(/\s*\d+\s*podúloh\S*/gi,'').replace(/\s*(max\.?\s*)?\d+\s*b\.?\s*$/i,'').trim();
 function fmtQ(text){
   const lines=(text||'').split(/\r?\n/).map(l=>l.trim()).filter(l=>l
     &&!/^©\s*Centrum/i.test(l)
@@ -237,10 +239,12 @@ async function processFile(file,say,keepPages){
    po řádcích (seskupeno podle y-pozice, ne podle pořadí v PDF streamu). */
 async function processKey(file,say){
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
-  const items=[];
+  const items=[],cv={};
   for(let p=1;p<=pdf.numPages;p++){
     say(file.name+': čtu klíč, strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
+    const cc=document.createElement('canvas');cc.width=vp.width;cc.height=vp.height;
+    await page.render({canvasContext:cc.getContext('2d'),viewport:vp}).promise;cv[p]=cc;
     const tc=await page.getTextContent();
     for(const it of tc.items){
       const s=it.str.trim();if(!s)continue;
@@ -266,10 +270,35 @@ async function processKey(file,say){
     let type='result';
     if(/postup řešení/i.test(rest)){type='steps';rest=rest.replace(/a?\s*postup řešení/i,'').trim()}
     else if(/^[A-F]$/.test(rest.replace(/^(max\.?\s*\d+\s*b\.?|\d+\s*b\.?)\s*/i,'').trim()))type='mc';
-    const answer=rest.replace(/^(max\.?\s*\d+\s*b\.?|\d+\s*b\.?)\s*/i,'').trim();
-    if(!map[num]||answer)map[num]={type,answer,points,page:row.page};
+    const answer=cleanAns(rest.replace(/^(max\.?\s*\d+\s*b\.?|\d+\s*b\.?)\s*/i,'').trim());
+    if(/^[A-F]$/.test(answer)&&type==='result')type='mc';
+    if(!map[num]||answer)map[num]={type,answer,points,page:row.page,y:row.y};
   }
-  return map;
+  /* ořez klíče: jen řádky patřící k jedné úloze (mezi vodorovnými čárami tabulky) */
+  const hl=c=>{const W=c.width,H=c.height,x0=Math.floor(W*.1),w=Math.floor(W*.8),d=c.getContext('2d').getImageData(x0,0,w,H).data,out=[];let run=[];
+    for(let y=0;y<H;y++){let n=0;for(let x=0;x<w;x++){const i=(y*w+x)*4;if(d[i]<200&&d[i+1]<200&&d[i+2]<200)n++}
+      if(n/w>.5)run.push(y);else if(run.length){out.push((run[0]+run[run.length-1])/2);run=[]}}
+    if(run.length)out.push((run[0]+run[run.length-1])/2);return out};
+  const L={},HY={};
+  for(const row of rows)if(/Správn/i.test(row.items.map(i=>i.s).join(' ')))HY[row.page]=row.y;
+  const bases={},imgs={};
+  for(const [k,v] of Object.entries(map)){const b=k.split('.')[0];if(+b<1)continue;(bases[b]=bases[b]||[]).push(v)}
+  for(const [b,vs] of Object.entries(bases)){
+    const page=vs[0].page,c=cv[page];if(!c)continue;
+    if(!L[page])L[page]=hl(c);
+    const ys=vs.filter(v=>v.page===page).map(v=>v.y),yT=Math.min(...ys),yB=Math.max(...ys);
+    let top=L[page].filter(l=>l<=yT-16).pop();
+    if(top===undefined)top=Math.max(0,yT-30);
+    if(HY[page]!==undefined&&HY[page]<yT)top=Math.max(top,HY[page]+8);
+    let bot=L[page].find(l=>l>=yB+4);
+    if(bot===undefined)bot=Math.min(c.height,yB+14);
+    const h=Math.round(bot-top);if(h<20)continue;
+    const o=document.createElement('canvas');o.width=c.width;o.height=h;
+    const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,h);
+    g.drawImage(c,0,Math.round(top),c.width,h,0,0,c.width,h);
+    imgs[b]=o.toDataURL('image/jpeg',.85);
+  }
+  return{map,imgs};
 }
 
 /* ---- knihovna ---- */
@@ -290,21 +319,14 @@ function renderLib(){
 async function addPair(f,k,src,auto){
   const t=await processFile(f,say,false);let keyPages=null,keyMap=null;
   if(k){
-    keyMap=await processKey(k,say).catch(()=>null);
-    const kk=await processFile(k,say,true);
-    if(kk.det&&kk.tasks.length>=t.tasks.length)t.tasks.forEach((x,i)=>x.key=kk.tasks[i].img);
-    else if(kk.pageImgs&&keyMap){
-      /* Nejde spárovat úlohu s klíčem 1:1 (rozdílný počet), ale z klíče víme
-         na které straně je odpověď pro dané číslo úlohy – ukážeme jen tu
-         stránku, místo celého klíče. */
-      t.tasks.forEach(x=>{
-        const nums=Object.keys(keyMap).filter(nk=>nk===String(x.n)||nk.indexOf(x.n+'.')===0);
-        const pg=nums.map(nk=>keyMap[nk].page).find(p=>p!=null);
-        if(pg!=null&&kk.pageImgs[pg-1])x.key=kk.pageImgs[pg-1];
-      });
-      if(!t.tasks.some(x=>x.key))keyPages=kk.pageImgs;
+    const kr=await processKey(k,say).catch(()=>null);
+    keyMap=kr?kr.map:null;
+    if(kr&&t.det)t.tasks.forEach(x=>{if(kr.imgs[x.n])x.key=kr.imgs[x.n]});
+    if(!t.tasks.every(x=>x.key)){
+      const kk=await processFile(k,say,true);
+      if(kk.det&&kk.tasks.length>=t.tasks.length)t.tasks.forEach((x,i)=>{if(!x.key)x.key=kk.tasks[i].img});
+      else if(!t.tasks.some(x=>x.key))keyPages=kk.pageImgs;
     }
-    else keyPages=kk.pageImgs;
   }
   const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',auto:!!auto,name:f.name.replace(/\.pdf$/i,'').replace(/_zadani/i,''),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det};
   lib.push(o);if(!auto)dbPut(o);renderLib();
@@ -450,8 +472,9 @@ function show(){
   }
   const t=run[idx];
   let type=t.type||'result',forceAN=false;
-  const ks=Object.keys(t.keyMap||{}).filter(k=>k===String(t.n)||k.indexOf(t.n+'.')===0).map(k=>(t.keyMap[k].answer||'').trim()).filter(Boolean);
-  if(/nikoli\s*\(?N\b/i.test(t.text||'')||(ks.length>1&&ks.every(a=>/^[AN]$/.test(a))&&ks.includes('N'))){type='mc';forceAN=true}
+  const KM={};Object.keys(t.keyMap||{}).forEach(k=>{KM[k]={...t.keyMap[k],answer:cleanAns(t.keyMap[k].answer)}});
+  const ks=Object.keys(KM).filter(k=>k===String(t.n)||k.indexOf(t.n+'.')===0).map(k=>KM[k].answer).filter(Boolean);
+  if(/nikoli\s*\(?N\b/i.test(t.text||'')||(ks.length>1&&ks.every(a=>/^[AN]$/.test(a))&&ks.includes('N'))){type='yesno'}
   else if(ks.length&&ks.every(a=>/^[A-F]$/.test(a)))type='mc';
   if(/sestrojte|nar.{1,2}sujte|propisovac|obt.{1,2}hn.{1,2}te/i.test(t.text||'')){type='draw';forceAN=false}
   const subs=subsOf(t),codes=subs.length>1?subs:[''];
@@ -483,7 +506,7 @@ function show(){
     const mine=[...q.querySelectorAll(type==='mc'?'.mcrow':type==='yesno'?'.ynrow':'.ansVal')].map(el=>
       type==='mc'||type==='yesno'?((el.querySelector('.sel')||{}).dataset||{}).l||'':el.value.trim());
     $('rev').classList.add('hide');const s=$('sol');s.classList.remove('hide');
-    const km=t.keyMap||{};
+    const km=KM;
     const nums=x=>(String(x).replace(/(\d),(?=\d)/g,'$1.').replace(/(\d)\s+(?=\d{3}\b)/g,'$1').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number).sort((u,v)=>u-v);
     const norm=x=>String(x).toLowerCase().replace(/²/g,'2').replace(/³/g,'3').replace(/[^a-z0-9á-ž]/gi,'');
     const clean=x=>String(x).replace(/\s*(max\.\s*)?\d+\s*b\.?\s*$/i,'').replace(/\s*a postup řešení/i,'').replace(/["„“”]/g,'').trim();
