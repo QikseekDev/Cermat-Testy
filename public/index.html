@@ -275,7 +275,7 @@ function renderLib(){
   $('yearSel').innerHTML='<option value="">Všechny</option>'+ys.map(y=>'<option>'+esc(y)+'</option>').join('');
   $('yearSel').value=ys.includes(cur)?cur:'';
 }
-async function addPair(f,k,src){
+async function addPair(f,k,src,auto){
   const t=await processFile(f,say,false);let keyPages=null,keyMap=null;
   if(k){
     keyMap=await processKey(k,say).catch(()=>null);
@@ -283,20 +283,20 @@ async function addPair(f,k,src){
     if(kk.det&&kk.tasks.length>=t.tasks.length)t.tasks.forEach((x,i)=>x.key=kk.tasks[i].img);
     else keyPages=kk.pageImgs;
   }
-  const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',name:f.name.replace(/\.pdf$/i,'').replace(/_zadani/i,''),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det};
-  lib.push(o);dbPut(o);renderLib();
+  const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',auto:!!auto,name:f.name.replace(/\.pdf$/i,'').replace(/_zadani/i,''),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det};
+  lib.push(o);if(!auto)dbPut(o);renderLib();
   say(t.det?'Hotovo: '+o.name+' – rozpoznáno '+t.tasks.length+' úloh.':o.name+': úlohy se nepodařilo oddělit, test je rozdělený po stranách.');
 }
 const pairKey=n=>n.replace(/\.pdf$/i,'').toLowerCase().replace(/_(zadani|reseni)/,'');
 /* items: [{name, get:()=>Promise<File>}] – spáruje zadání a řešení podle jména a přidá nové testy */
-async function importItems(items){
+async function importItems(items,auto){
   const tests=items.filter(i=>/zadani/i.test(i.name)),keys=items.filter(i=>/reseni/i.test(i.name));
   let n=0;
   for(const ti of tests){
     const pk=pairKey(ti.name);
     if(lib.some(o=>o.src===pk))continue;
     const ki=keys.find(x=>pairKey(x.name)===pk);
-    try{await addPair(await ti.get(),ki?await ki.get():null,pk);n++}
+    try{await addPair(await ti.get(),ki?await ki.get():null,pk,auto);n++}
     catch(e){say('Nepodařilo se zpracovat '+ti.name+': '+(e.message||e))}
   }
   if(!n)say(tests.length?'Všechny testy ze složky už v knihovně jsou.':'Ve složce nejsou soubory *_zadani.pdf.');
@@ -332,12 +332,15 @@ async function autoLoad(){
   }
   names=[...new Set(names)];
   if(!names.length)return;
+  const keys=new Set(names.filter(n=>/zadani/i.test(n)).map(pairKey));
+  const old=lib.filter(o=>!o.auto&&keys.has(o.src));
+  old.forEach(o=>dbDel(o.id));lib=lib.filter(o=>!old.includes(o));renderLib();
   say('Načítám testy ze složky cermat/…');
   await importItems(names.map(n=>({name:n,get:async()=>{
     const r=await fetch('cermat/'+encodeURIComponent(n));
     if(!r.ok)throw new Error('HTTP '+r.status);
     return new File([await r.blob()],n,{type:'application/pdf'});
-  }})));
+  }})),true);
 }
 
 /* ---- trénink ---- */
