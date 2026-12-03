@@ -155,6 +155,7 @@ details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13
         <div class="muted">10 náhodných úloh, po každé hned uvidíš správně / špatně.</div>
         <label class="f">Test<select id="yearSel"></select></label>
         <button id="start">Začít trénink (10 úloh)</button>
+        <button id="startFull" class="ghost hide" type="button" style="padding:11px 14px;font-size:14px"></button>
       </div>
       <div id="examBox" class="col hide">
         <div class="muted">Celý test v kuse: odpovědi zapisuješ do záznamového archu a vyhodnotí se až po odevzdání.</div>
@@ -503,7 +504,7 @@ async function processKey(file,say){
     g.drawImage(c,0,Math.round(top),c.width,h,0,0,c.width,h);
     imgs[b]=o.toDataURL('image/jpeg',.85);
   }
-  return{map,imgs};
+  return{map,imgs,pages:Object.keys(cv).map(k=>cv[k].toDataURL('image/jpeg',.8))};
 }
 
 /* Záznamový arch: z PDF vyřízneme plochy pro rýsování (úlohy s textem „Obtáhněte … propisovací tužkou“).
@@ -573,12 +574,14 @@ function renderLib(){
   $('yearSel').innerHTML='<option value="">Všechny testy</option>'+opts.map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join('');
   $('yearSel').value=opts.some(x=>x[0]===cur)?cur:'';
   fillTests();
+  if(typeof syncFull==='function')syncFull();
 }
 async function addPair(f,k,src,auto,a){
   const t=await processFile(f,say,false);let keyPages=null,keyMap=null;
   if(k){
     const kr=await processKey(k,say).catch(()=>null);
     keyMap=kr?kr.map:null;
+    if(kr&&kr.pages)keyPages=kr.pages;
     if(kr&&t.det)t.tasks.forEach(x=>{if(kr.imgs[x.n])x.key=kr.imgs[x.n]});
     if(!t.tasks.every(x=>x.key)){
       const kk=await processFile(k,say,true);
@@ -870,13 +873,14 @@ function show(){
         :(r.ok?'<b style="color:var(--gd)">Správně</b>':'<b style="color:var(--red)">Špatně</b>')+(r.fb!==undefined?' <span class="muted">· '+esc(r.fb)+'</span>':' <span class="muted">· tvoje odpověď: '+esc(r.my||'—')+' · správně: <b>'+esc(r.key)+'</b></span>'))+'</p>').join('')+'</div>';
     const known=checks.filter(r=>r.ok!==null);
     const auto=known.length&&known.length===checks.length;
-    if(t.key)h+='<button id="keyImgTog" class="ghost">Zobrazit obrázek klíče</button><img class="pg hide" id="keyImg" src="'+t.key+'" alt="Klíč řešení">';
-    else if(t.keyPages)h+='<button id="keyImgTog" class="ghost">Zobrazit celý klíč</button><div id="keyImg" class="hide">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Klíč">').join('')+'</div>';
+    if(t.key)h+='<button id="keyImgTog" class="ghost">Klíč k této úloze</button><img class="pg hide" id="keyImg" src="'+t.key+'" alt="Klíč řešení">';
+    if(t.keyPages)h+='<button id="keyPgTog" class="ghost">Zobrazit celý arch řešení</button><div id="keyPg" class="hide col">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Arch řešení">').join('')+'</div>';
     const okN=checks.filter(r=>r.ok===true).length,unk=checks.filter(r=>r.ok===null||(type==='draw'&&r.ok===false));
     if(unk.length)h+='<h3>'+(type==='draw'?'Posuď kresbu sám':'Tyhle podúlohy posuď sám')+'</h3>'+agrid(unk.map(r=>r.c||''),[{l:'1',t:'DOBŘE'},{l:'0',t:'ŠPATNĚ'}],'ynrow man','yn');
     h+='<div class="chip" id="gain" style="align-self:center">+'+okN*10+' XP</div><button id="nx">Další úloha</button>';
     s.innerHTML=h;
     if($('keyImgTog'))$('keyImgTog').onclick=()=>{$('keyImg').classList.toggle('hide')};
+    if($('keyPgTog'))$('keyPgTog').onclick=()=>{$('keyPg').classList.toggle('hide')};
     const man=()=>[...s.querySelectorAll('.man')].filter(r=>{const x=r.querySelector('.sel');return x&&x.dataset.l==='1'}).length;
     const upd=()=>{$('gain').textContent='+'+(okN+man())*10+' XP'};
     s.querySelectorAll('.man').forEach(row=>row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');upd()}));
@@ -1036,8 +1040,8 @@ function renderResults(out){
     const steps=r.st.s.map((s,i)=>s&&s.trim()?'<p class="muted"><b>Tvůj postup'+(r.meta.codes[i]?' ('+esc(r.meta.codes[i])+')':'')+':</b> '+esc(s).replace(/\n/g,'<br>')+'</p>':'').join('');
     if(steps)b+='<div class="qtext">'+steps+'</div>';
     if(r.img)b+='<div class="muted">Tvoje kresba (červeně)</div><img class="pg" src="'+r.img+'" alt="Tvoje kresba">';
-    if(t.key)b+='<details class="kd"><summary>Obrázek klíče</summary><img class="pg" src="'+t.key+'" alt="Klíč řešení"></details>';
-    else if(t.keyPages)b+='<details class="kd"><summary>Celý klíč</summary>'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Klíč">').join('')+'</details>';
+    if(t.key)b+='<details class="kd"><summary>Klíč k této úloze</summary><img class="pg" src="'+t.key+'" alt="Klíč řešení"></details>';
+    if(t.keyPages)b+='<details class="kd"><summary>Celý arch řešení</summary><div class="col">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Arch řešení">').join('')+'</div></details>';
     const un=r.checks.filter(canMan);
     if(un.length)b+='<h3>'+(r.meta.type==='draw'?'Posuď kresbu sám':'Tyhle podúlohy posuď sám')+'</h3><div class="manbox" data-t="'+ti+'">'+agrid(un.map(c=>c.c||''),[{l:'1',t:'DOBŘE'},{l:'0',t:'ŠPATNĚ'}],'ynrow man','yn')+'</div>';
     return '<details class="rc"><summary><span class="rn">'+t.n+'</span><span class="rt"><span class="bd '+cls+'" id="rb'+ti+'">'+lb+'</span></span><span class="rp" id="rp'+ti+'"></span></summary><div class="rb">'+b+'</div></details>';
@@ -1082,6 +1086,12 @@ function setMode(m){
 }
 document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
 $('testSel').onchange=examInfo;
+function syncFull(){
+  const v=$('yearSel').value,b=$('startFull'),o=v.startsWith('t:')?lib.find(x=>'t:'+x.id===v):null;
+  b.classList.toggle('hide',!o);if(o)b.textContent='Místo toho napsat celý test: '+o.name;
+}
+$('yearSel').onchange=syncFull;
+$('startFull').onclick=()=>{const o=lib.find(x=>'t:'+x.id===$('yearSel').value);if(!o)return;$('testSel').value=o.id;examInfo();startExam(o,$('timed').checked)};
 $('startExam').onclick=()=>startExam(lib.find(o=>o.id===$('testSel').value),$('timed').checked);
 setMode(ls('cm_mode')||'train');
 
