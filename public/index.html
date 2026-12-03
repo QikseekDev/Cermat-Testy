@@ -378,15 +378,24 @@ function crop(pages,a,b){
   let o=0;for(const [p,y0,y1] of segs){g.drawImage(pages[p],0,y0,W,y1-y0,0,o,W,y1-y0);o+=y1-y0}
   return c.toDataURL('image/jpeg',.82);
 }
+/* Načítání testů: stránky i celé testy se zpracují souběžně (omezený počet najednou),
+   výsledky zůstanou ve stejném pořadí jako při zpracování stránku po stránce. */
+async function pool(list,n,fn){
+  const out=new Array(list.length);let i=0;
+  const worker=async()=>{while(i<list.length){const k=i++;out[k]=await fn(list[k],k)}};
+  await Promise.all(Array.from({length:Math.max(1,Math.min(n,list.length))},worker));
+  return out;
+}
+const pageNums=n=>Array.from({length:n},(_,i)=>i+1);
+
 async function processFile(file,say,keepPages){
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
-  const pages=[],raw=[];let W=0;
-  for(let p=1;p<=pdf.numPages;p++){
+  const res=await pool(pageNums(pdf.numPages),3,async p=>{
     say(file.name+': strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
     const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
     await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-    pages.push(c);W=vp.width;
+    const raw=[];
     if(p>1){
       const tc=await page.getTextContent();
       for(const it of tc.items){
@@ -395,7 +404,11 @@ async function processFile(file,say,keepPages){
         raw.push({page:p-1,x,y,h:it.height||8,ph:vp.height,o:it.str});
       }
     }
-  }
+    return{c,raw};
+  });
+  const pages=res.map(r=>r.c),raw=[];
+  res.forEach(r=>{for(const it of r.raw)raw.push(it)});
+  const W=pages.length?pages[0].width:0;
   /* Testy CERMATu mají rozbitou textovou vrstvu (kódy glyfů místo písmen, řídicí znaky místo číslic):
      písmena a číslice jsou posunuté o 29. Rozpoznáme to a opravíme, OCR není potřeba. */
   const garbled=raw.some(r=>/[\x01-\x08\x0b-\x1f]/.test(r.o));
@@ -440,24 +453,27 @@ async function processFile(file,say,keepPages){
   }else pages.slice(1).forEach((c,i)=>tasks.push({n:i+1,img:c.toDataURL('image/jpeg',.8),text:'',type:'result'}));
   return{tasks,det,pageImgs:keepPages?pages.map(c=>c.toDataURL('image/jpeg',.7)):null};
 }
+
 /* Klíč správných řešení má (na rozdíl od zadání) normální, nerozbitý text,
    takže ho jde přečíst přímo z PDF a vytáhnout "Úloha / Body / Správné řešení"
    po řádcích (seskupeno podle y-pozice, ne podle pořadí v PDF streamu). */
 async function processKey(file,say){
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
   const items=[],cv={};
-  for(let p=1;p<=pdf.numPages;p++){
+  const res=await pool(pageNums(pdf.numPages),3,async p=>{
     say(file.name+': čtu klíč, strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
     const cc=document.createElement('canvas');cc.width=vp.width;cc.height=vp.height;
-    await page.render({canvasContext:cc.getContext('2d'),viewport:vp}).promise;cv[p]=cc;
-    const tc=await page.getTextContent();
+    await page.render({canvasContext:cc.getContext('2d'),viewport:vp}).promise;
+    const tc=await page.getTextContent(),its=[];
     for(const it of tc.items){
       const s=it.str.trim();if(!s)continue;
       const[x,y]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);
-      items.push({page:p,x,y,s});
+      its.push({page:p,x,y,s});
     }
-  }
+    return{p,cc,its};
+  });
+  for(const r of res){cv[r.p]=r.cc;for(const it of r.its)items.push(it)}
   const rows=[];
   for(const it of items){
     let row=rows.find(r=>r.page===it.page&&Math.abs(r.y-it.y)<6);
@@ -511,7 +527,8 @@ async function processKey(file,say){
    Ořez je přes celou šířku strany, takže zůstane měřítko 1 : 1 (A4 = 21 cm) a pravítko měří správně. */
 async function processArch(file,say){
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out={};
-  for(let p=1;p<=pdf.numPages;p++){
+  const res=await pool(pageNums(pdf.numPages),2,async p=>{
+    const part={};
     say(file.name+': čtu arch, strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
     const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
@@ -549,9 +566,11 @@ async function processArch(file,say){
       const o=document.createElement('canvas');o.width=cv.width;o.height=y1-y0;
       const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);
       g.drawImage(cv,0,y0,cv.width,y1-y0,0,0,cv.width,y1-y0);
-      out[num]=o.toDataURL('image/png');
+      part[num]=o.toDataURL('image/png');
     }
-  }
+    return part;
+  });
+  for(const r of res)Object.assign(out,r);
   return out;
 }
 
@@ -577,9 +596,9 @@ function renderLib(){
   if(typeof syncFull==='function')syncFull();
 }
 async function addPair(f,k,src,auto,a){
-  const t=await processFile(f,say,false);let keyPages=null,keyMap=null;
-  if(k){
-    const kr=await processKey(k,say).catch(()=>null);
+  const [t,kr]=await Promise.all([processFile(f,say,false),k?processKey(k,say).catch(()=>null):null]);
+  let keyPages=null,keyMap=null;
+  if(k&&kr){
     keyMap=kr?kr.map:null;
     if(kr&&kr.pages)keyPages=kr.pages;
     if(kr&&t.det)t.tasks.forEach(x=>{if(kr.imgs[x.n])x.key=kr.imgs[x.n]});
@@ -604,9 +623,7 @@ const prettyName=n=>{let s=String(n).replace(/\.pdf$/i,'').replace(/[\s_.-]*(zad
 /* items: [{name, get:()=>Promise<File>}] – spáruje zadání a řešení podle jména a přidá nové testy */
 async function importItems(items,auto){
   const tests=items.filter(i=>isTest(i.name)),keys=items.filter(i=>isKey(i.name)),archs=items.filter(i=>isArch(i.name));
-  let n=0,done=0;
-  const todo=tests.filter(ti=>!lib.some(o=>o.src===pairKey(ti.name))).length;
-  if(todo)showLoader(todo);
+  const jobs=[];
   for(const ti of tests){
     const pk=pairKey(ti.name);
     if(lib.some(o=>o.src===pk))continue;
@@ -614,10 +631,16 @@ async function importItems(items,auto){
     if(!ki){const c=keys.filter(x=>{const kk=pairKey(x.name);return kk&&(pk.startsWith(kk)||kk.startsWith(pk))});if(c.length===1)ki=c[0]}
     let ai=archs.find(x=>pairKey(x.name)===pk);
     if(!ai){const c=archs.filter(x=>{const kk=pairKey(x.name);return kk&&(pk.startsWith(kk)||kk.startsWith(pk))});if(c.length===1)ai=c[0]}
-    try{await addPair(await ti.get(),ki?await ki.get():null,pk,auto,ai?await ai.get():null);n++}
-    catch(e){say('Nepodařilo se zpracovat '+ti.name+': '+(e.message||e))}
-    loaderStep(++done,todo);
+    jobs.push({ti,pk,ki,ai});
   }
+  const todo=jobs.length;
+  if(todo)showLoader(todo);
+  let n=0,done=0;
+  await pool(jobs,2,async j=>{
+    try{await addPair(await j.ti.get(),j.ki?await j.ki.get():null,j.pk,auto,j.ai?await j.ai.get():null);n++}
+    catch(e){say('Nepodařilo se zpracovat '+j.ti.name+': '+(e.message||e))}
+    loaderStep(++done,todo);
+  });
   hideLoader();
   if(!n)say(tests.length?'Všechny testy ze složky už v knihovně jsou.':'Ve složce nejsou soubory *_zadani.pdf.');
 }
