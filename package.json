@@ -1,0 +1,1 @@
+{ "name": "cermat-trenink", "private": true, "scripts": { "build": "node scripts/gen-index.js" } }
