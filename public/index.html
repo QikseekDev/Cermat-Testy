@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cermat trénink</title>
 <style>
-:root{--bg:#f7f9fa;--card:#fff;--text:#2b2b2b;--muted:#6b7a86;--green:#58cc02;--gd:#46a302;--blue:#1cb0f6;--red:#ff4b4b;--border:#e5e5e5;--shadow:#e0e0e0;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#f7f9fa;--card:#fff;--text:#2b2b2b;--muted:#6b7a86;--green:#58cc02;--gd:#46a302;--blue:#1cb0f6;--red:#ff4b4b;--border:#e5e5e5;--shadow:#e0e0e0;--sheet:#dcdcdc;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1417;--card:#1b2226;--text:#eef2f4;--muted:#93a3ad;--border:#2a3338;--shadow:#000;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0f1417;--card:#1b2226;--text:#eef2f4;--muted:#93a3ad;--border:#2a3338;--shadow:#000;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1417;--card:#1b2226;--text:#eef2f4;--muted:#93a3ad;--border:#2a3338;--shadow:#000;--sheet:#273036;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1417;--card:#1b2226;--text:#eef2f4;--muted:#93a3ad;--border:#2a3338;--shadow:#000;--sheet:#273036;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
@@ -64,6 +64,48 @@ button.ghost{background:transparent;color:var(--muted);border:1px solid var(--bo
 .dfg{position:absolute;left:0;top:0;height:100%!important;touch-action:none;cursor:crosshair}
 .draw.full{position:fixed;inset:0;z-index:100;background:var(--bg);padding:10px;padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 .draw.full .dstage{flex:1;min-height:0;max-height:none}
+
+.col{display:flex;flex-direction:column;gap:12px}
+.seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}
+.seg button{flex:1;background:transparent;color:var(--muted);border:0;border-radius:0;padding:9px 10px;font-size:13px}
+.seg button.on{background:var(--text);color:var(--bg)}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.chk input{width:auto}
+.exhead{display:flex;align-items:center;gap:10px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 46px);z-index:4;background:var(--bg);padding:2px 0}
+.exhead .seg{flex:1}
+.timer{font-weight:800;font-variant-numeric:tabular-nums;min-width:50px;text-align:right}
+.timer.low{color:var(--red)}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.nv{flex:0 0 auto;min-width:36px;height:36px;padding:0 8px;border-radius:6px;background:var(--card);color:var(--text);border:1px solid var(--border);font-size:13px;font-weight:700}
+.nv.ok{background:var(--green);border-color:var(--gd);color:#fff}
+.nv.cur{outline:2px solid var(--blue);outline-offset:1px}
+.exbody{display:flex;flex-direction:column;gap:12px}
+.sheet{background:var(--sheet);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:10px}
+.sheethead{display:flex;flex-direction:column;gap:2px;padding:4px 2px 2px}
+.abox{display:grid;grid-template-columns:50px 1fr;background:var(--card);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.abox .gut{background:var(--sheet);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:12px;font-weight:800;font-size:16px}
+.abox .golink{background:transparent;border:0;color:var(--blue);padding:2px;font-size:10px;font-weight:700}
+.abox .abody{padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.abox .tag{font-size:12px;color:var(--muted)}
+.score{font-size:40px;font-weight:800;line-height:1}
+.pbar{height:10px;background:var(--border);border-radius:3px;overflow:hidden;width:100%}
+.pbar>i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.cnts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.bd{font-size:11px;font-weight:800;padding:3px 8px;border-radius:3px;color:#fff;white-space:nowrap}
+.bd.ok{background:var(--green)}.bd.bad{background:var(--red)}.bd.man{background:var(--blue)}.bd.part{background:#e9a100}
+details.rc{background:var(--card);border:1px solid var(--border);border-radius:6px}
+details.rc>summary{display:flex;align-items:center;gap:10px;padding:12px;cursor:pointer;list-style:none;font-weight:700}
+details.rc>summary::-webkit-details-marker{display:none}
+details.rc .rn{min-width:32px;height:32px;border-radius:6px;background:var(--sheet);display:flex;align-items:center;justify-content:center;font-weight:800}
+details.rc .rt{flex:1}
+details.rc .rp{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+details.rc .rb{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}
+details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13px;margin-bottom:8px}
+#loader{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+#loader .box{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.spin{width:44px;height:44px;border:5px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#loader .pbar{height:8px}
 </style>
 <script>
 (function(){
@@ -89,6 +131,7 @@ button.ghost{background:transparent;color:var(--muted);border:1px solid var(--bo
 </script>
 </head>
 <body>
+<div id="loader" class="hide"><div class="box"><div class="spin"></div><h1>Načítám testy</h1><div class="pbar"><i id="ldBar"></i></div><div class="muted" id="ldCnt"></div><div class="muted" id="ldMsg"></div></div></div>
 <div class="wrap">
   <div class="top"><div class="bar"><div class="fill" id="fill"></div></div><div class="stat"><span id="xp">0</span> XP</div><button id="theme" class="ghost" title="Motiv: automaticky / světlý / tmavý">Auto</button></div>
 
@@ -98,16 +141,29 @@ button.ghost{background:transparent;color:var(--muted);border:1px solid var(--bo
       <div class="muted">Stáhni si oficiální PDF (test + klíč řešení) z prijimacky.cermat.cz. Soubory se zpracují jen ve tvém prohlížeči a zůstanou uložené u tebe.</div>
       <label class="f">Testový sešit (PDF)<input type="file" id="fTest" accept="application/pdf"></label>
       <label class="f">Klíč správných řešení (PDF, nepovinné)<input type="file" id="fKey" accept="application/pdf"></label>
+      <label class="f">Záznamový arch (PDF, nepovinné – pro rýsování v režimu Celý test)<input type="file" id="fArch" accept="application/pdf"></label>
       <button id="add">Přidat do knihovny</button>
-      <div class="muted">Nebo vyber celou složku <b>cermat/</b> – dvojice <i>…_zadani.pdf</i> + <i>…_reseni.pdf</i> se spárují podle jména. Složka <b>cermat/</b> vedle tohoto souboru se načte sama, když stránku otevřeš přes server (např. <code>python -m http.server</code>).</div>
+      <div class="muted">Nebo vyber celou složku <b>cermat/</b> – dvojice <i>…_zadani.pdf</i> + <i>…_reseni.pdf</i> (a volitelně <i>…_arch.pdf</i>) se spárují podle jména. Složka <b>cermat/</b> vedle tohoto souboru se načte sama, když stránku otevřeš přes server (např. <code>python -m http.server</code>).</div>
       <label class="f">Složka s testy<input type="file" id="fDir" webkitdirectory multiple></label>
       <div class="muted" id="msg"></div>
     </div>
     <div class="card">
       <h3>Knihovna</h3>
       <div id="list" class="muted">Zatím prázdná.</div>
-      <label class="f">Ročník<select id="yearSel"></select></label>
-      <button id="start">Začít trénink (10 úloh)</button>
+      <div class="seg" id="modeSeg"><button type="button" data-m="train">Procvičování</button><button type="button" data-m="exam">Celý test</button></div>
+      <div id="trainBox" class="col">
+        <div class="muted">10 náhodných úloh, po každé hned uvidíš správně / špatně.</div>
+        <label class="f">Test<select id="yearSel"></select></label>
+        <button id="start">Začít trénink (10 úloh)</button>
+        <button id="startFull" class="ghost hide" type="button" style="padding:11px 14px;font-size:14px"></button>
+      </div>
+      <div id="examBox" class="col hide">
+        <div class="muted">Celý test v kuse: odpovědi zapisuješ do záznamového archu a vyhodnotí se až po odevzdání.</div>
+        <label class="f">Test<select id="testSel"></select></label>
+        <label class="chk"><input type="checkbox" id="timed">Měřit čas (70 minut)</label>
+        <div class="muted" id="examInfo"></div>
+        <button id="startExam">Začít celý test</button>
+      </div>
     </div>
   </div>
 
@@ -448,29 +504,84 @@ async function processKey(file,say){
     g.drawImage(c,0,Math.round(top),c.width,h,0,0,c.width,h);
     imgs[b]=o.toDataURL('image/jpeg',.85);
   }
-  return{map,imgs};
+  return{map,imgs,pages:Object.keys(cv).map(k=>cv[k].toDataURL('image/jpeg',.8))};
+}
+
+/* Záznamový arch: z PDF vyřízneme plochy pro rýsování (úlohy s textem „Obtáhněte … propisovací tužkou“).
+   Ořez je přes celou šířku strany, takže zůstane měřítko 1 : 1 (A4 = 21 cm) a pravítko měří správně. */
+async function processArch(file,say){
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,out={};
+  for(let p=1;p<=pdf.numPages;p++){
+    say(file.name+': čtu arch, strana '+p+' z '+pdf.numPages);
+    const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
+    const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+    const cx=cv.getContext('2d',{willReadFrequently:true});
+    await page.render({canvasContext:cx,viewport:vp}).promise;
+    const tc=await page.getTextContent(),raw=[];
+    for(const it of tc.items){
+      if(!it.str)continue;
+      const[x,y]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);
+      raw.push({x,y,o:it.str});
+    }
+    const garbled=raw.some(r=>/[\x01-\x08\x0b-\x1f]/.test(r.o));
+    const dec=t=>garbled?[...t].map(ch=>{const c=ch.charCodeAt(0);return c>=3&&c<=100?String.fromCharCode(c+29):ch}).join(''):t;
+    raw.forEach(r=>r.s=dec(r.o).trim());
+    const rows=[];
+    for(const r of raw){if(!r.s)continue;let w=rows.find(z=>Math.abs(z.y-r.y)<10);if(!w){w={y:r.y,it:[]};rows.push(w)}w.it.push(r)}
+    rows.sort((a,b)=>a.y-b.y);
+    rows.forEach(w=>{w.it.sort((a,b)=>a.x-b.x);w.txt=w.it.map(i=>i.s).join(' ')});
+    const marks=rows.filter(w=>/^\d{1,2}$/.test(w.it[0].s)&&w.it[0].x<vp.width*.2);
+    for(const w of rows){
+      if(!/obt.{1,2}hn.{1,2}te|propisovac/i.test(w.txt))continue;
+      const m=marks.find(k=>Math.abs(k.y-w.y)<14)||marks.filter(k=>k.y<=w.y).pop();
+      if(!m)continue;
+      const num=+m.it[0].s,next=marks.find(k=>k.y>m.y+20);
+      const y0=Math.round(w.y+10),lim=Math.round(next?next.y-14:vp.height*.96);
+      let y1=lim,run=0;
+      const xs=[.3,.5,.7].map(f=>Math.round(vp.width*f));
+      /* konec bílého pole = první souvislý šedý pruh (pozadí archu) */
+      for(let y=y0+40;y<lim;y++){
+        let gray=true;
+        for(const x of xs){const d=cx.getImageData(x,y,1,1).data,mx=Math.max(d[0],d[1],d[2]),mn=Math.min(d[0],d[1],d[2]);if(mx>240||mx<195||mx-mn>10){gray=false;break}}
+        if(gray){if(++run>=6){y1=y-5;break}}else run=0;
+      }
+      if(y1-y0<80)continue;
+      const o=document.createElement('canvas');o.width=cv.width;o.height=y1-y0;
+      const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);
+      g.drawImage(cv,0,y0,cv.width,y1-y0,0,0,cv.width,y1-y0);
+      out[num]=o.toDataURL('image/png');
+    }
+  }
+  return out;
 }
 
 /* ---- knihovna ---- */
-const say=t=>$('msg').textContent=t;
+const say=t=>{$('msg').textContent=t;const l=$('ldMsg');if(l)l.textContent=t};
+const showLoader=n=>{$('loader').classList.remove('hide');$('ldBar').style.width='0';$('ldCnt').textContent='Test 0 z '+n};
+const loaderStep=(d,n)=>{$('ldBar').style.width=Math.round(d/n*100)+'%';$('ldCnt').textContent='Test '+Math.min(d+1,n)+' z '+n};
+const hideLoader=()=>$('loader').classList.add('hide');
 function renderLib(){
   $('list').innerHTML=lib.length?'':'Zatím prázdná.';
   lib.forEach(o=>{
     const d=document.createElement('div');d.className='item';
-    d.innerHTML='<span>'+esc(o.name)+' · '+o.tasks.length+(o.det?' úloh':' stran')+((o.tasks.some(t=>t.key)||o.keyPages)?' · klíč':'')+'</span>';
+    d.innerHTML='<span>'+esc(o.name)+' · '+o.tasks.length+(o.det?' úloh':' stran')+((o.tasks.some(t=>t.key)||o.keyPages)?' · klíč':'')+(o.archDraw&&Object.keys(o.archDraw).length?' · arch':'')+'</span>';
     const b=document.createElement('button');b.className='ghost';b.textContent='Odebrat';
     b.onclick=()=>{lib=lib.filter(x=>x.id!==o.id);dbDel(o.id);renderLib()};
     d.appendChild(b);$('list').appendChild(d);
   });
   const ys=[...new Set(lib.map(o=>o.year))].sort(),cur=$('yearSel').value;
-  $('yearSel').innerHTML='<option value="">Všechny</option>'+ys.map(y=>'<option>'+esc(y)+'</option>').join('');
-  $('yearSel').value=ys.includes(cur)?cur:'';
+  const opts=[...ys.map(y=>['y:'+y,'Ročník '+y+' (všechny verze)']),...[...lib].sort((a,b)=>a.name.localeCompare(b.name,'cs',{numeric:true})).map(o=>['t:'+o.id,o.name])];
+  $('yearSel').innerHTML='<option value="">Všechny testy</option>'+opts.map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join('');
+  $('yearSel').value=opts.some(x=>x[0]===cur)?cur:'';
+  fillTests();
+  if(typeof syncFull==='function')syncFull();
 }
-async function addPair(f,k,src,auto){
+async function addPair(f,k,src,auto,a){
   const t=await processFile(f,say,false);let keyPages=null,keyMap=null;
   if(k){
     const kr=await processKey(k,say).catch(()=>null);
     keyMap=kr?kr.map:null;
+    if(kr&&kr.pages)keyPages=kr.pages;
     if(kr&&t.det)t.tasks.forEach(x=>{if(kr.imgs[x.n])x.key=kr.imgs[x.n]});
     if(!t.tasks.every(x=>x.key)){
       const kk=await processFile(k,say,true);
@@ -478,35 +589,43 @@ async function addPair(f,k,src,auto){
       else if(!t.tasks.some(x=>x.key))keyPages=kk.pageImgs;
     }
   }
-  const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',auto:!!auto,name:prettyName(f.name),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det};
+  let archDraw=null;
+  if(a){try{archDraw=await processArch(a,say)}catch(e){archDraw=null}}
+  const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',auto:!!auto,name:prettyName(f.name),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det,archDraw};
   lib.push(o);if(!auto)dbPut(o);renderLib();
   say(t.det?'Hotovo: '+o.name+' – rozpoznáno '+t.tasks.length+' úloh.':o.name+': úlohy se nepodařilo oddělit, test je rozdělený po stranách.');
 }
 const nrm=n=>String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const isTest=n=>/zadani/.test(nrm(n)),isKey=n=>/reseni|klic/.test(nrm(n));
+const isTest=n=>/zadani/.test(nrm(n)),isKey=n=>/reseni|klic/.test(nrm(n)),isArch=n=>/arch/.test(nrm(n))&&!isTest(n)&&!isKey(n);
 /* PZ_2017_radny_test_zadani_02.pdf a PZ_2017_radny_test_reseni_02.pdf mají stejný klíč párování */
-const pairKey=n=>nrm(n).replace(/\.pdf$/,'').replace(/[\s_.-]*(zadani|reseni|klic)(?=[\s_.-]|$)/,'').replace(/[\s.-]+/g,'_');
+const pairKey=n=>nrm(n).replace(/\.pdf$/,'').replace(/[\s_.-]*(zadani|reseni|klic|arch)(?=[\s_.-]|$)/,'').replace(/[\s.-]+/g,'_');
 const prettyName=n=>{let s=String(n).replace(/\.pdf$/i,'').replace(/[\s_.-]*(zadani|zadání)(?=[\s_.-]|$)/i,'').replace(/^PZ[_\s-]*/i,'').replace(/_/g,' ').trim();
-  return s.replace(/radny/i,'řádný').replace(/ilustracni/i,'ilustrační').replace(/nahradni/i,'náhradní').replace(/dodatecny/i,'dodatečný').replace(/\btest\b/i,'test')};
+  s=s.replace(/\s(\d{1,2})$/,' · verze $1');return s.replace(/radny/i,'řádný').replace(/ilustracni/i,'ilustrační').replace(/nahradni/i,'náhradní').replace(/dodatecny/i,'dodatečný').replace(/\btest\b/i,'test')};
 /* items: [{name, get:()=>Promise<File>}] – spáruje zadání a řešení podle jména a přidá nové testy */
 async function importItems(items,auto){
-  const tests=items.filter(i=>isTest(i.name)),keys=items.filter(i=>isKey(i.name));
-  let n=0;
+  const tests=items.filter(i=>isTest(i.name)),keys=items.filter(i=>isKey(i.name)),archs=items.filter(i=>isArch(i.name));
+  let n=0,done=0;
+  const todo=tests.filter(ti=>!lib.some(o=>o.src===pairKey(ti.name))).length;
+  if(todo)showLoader(todo);
   for(const ti of tests){
     const pk=pairKey(ti.name);
     if(lib.some(o=>o.src===pk))continue;
     let ki=keys.find(x=>pairKey(x.name)===pk);
     if(!ki){const c=keys.filter(x=>{const kk=pairKey(x.name);return kk&&(pk.startsWith(kk)||kk.startsWith(pk))});if(c.length===1)ki=c[0]}
-    try{await addPair(await ti.get(),ki?await ki.get():null,pk,auto);n++}
+    let ai=archs.find(x=>pairKey(x.name)===pk);
+    if(!ai){const c=archs.filter(x=>{const kk=pairKey(x.name);return kk&&(pk.startsWith(kk)||kk.startsWith(pk))});if(c.length===1)ai=c[0]}
+    try{await addPair(await ti.get(),ki?await ki.get():null,pk,auto,ai?await ai.get():null);n++}
     catch(e){say('Nepodařilo se zpracovat '+ti.name+': '+(e.message||e))}
+    loaderStep(++done,todo);
   }
+  hideLoader();
   if(!n)say(tests.length?'Všechny testy ze složky už v knihovně jsou.':'Ve složce nejsou soubory *_zadani.pdf.');
 }
 $('add').onclick=async()=>{
   const f=$('fTest').files[0],k=$('fKey').files[0];
   if(!f){say('Nejdřív vyber PDF s testem.');return}
   $('add').disabled=true;
-  try{await addPair(f,k,pairKey(f.name))}catch(e){say('Soubor se nepodařilo přečíst: '+(e.message||e))}
+  try{await addPair(f,k,pairKey(f.name),false,$('fArch').files[0]||null)}catch(e){say('Soubor se nepodařilo přečíst: '+(e.message||e))}
   $('add').disabled=false;
 };
 $('fDir').onchange=async()=>{
@@ -549,7 +668,7 @@ function setLives(){}
 function bar(){$('fill').style.width=Math.round(idx/run.length*100)+'%'}
 $('start').onclick=()=>{
   const y=$('yearSel').value;
-  let pool=[];lib.filter(o=>!y||o.year===y).forEach(o=>o.tasks.forEach(t=>pool.push({...t,name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap})));
+  let pool=[];lib.filter(o=>!y||(y.startsWith('t:')?'t:'+o.id===y:'y:'+o.year===y)).forEach(o=>o.tasks.forEach(t=>pool.push({...t,name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap})));
   if(!pool.length){say('Nejdřív přidej alespoň jeden test.');return}
   run=pool.sort(()=>Math.random()-.5).slice(0,10);idx=0;lives=5;setLives();
   $('home').classList.add('hide');$('quiz').classList.remove('hide');show();
@@ -569,14 +688,15 @@ const DRAWHTML='<div class="draw"><div class="dtools">'
 function initDraw(root,bgSrc){
   document.body.style.overflow='';
   const bg=root.querySelector('.dbg'),fg=root.querySelector('.dfg'),inner=root.querySelector('.dinner'),stage=root.querySelector('.dstage'),info=root.querySelector('.dinfo'),rad=root.querySelector('.drad');
-  let tool='pen',ops=[],cur=null,z=1;
+  let tool='pen',ops=[],cur=null,z=1,ready=Promise.resolve();
+  const chg=()=>{if(root.__onchange)root.__onchange()};
   const g=fg.getContext('2d'),LW=3;
   const size=(w,h)=>{bg.width=fg.width=w;bg.height=fg.height=h};
   size(1190,900);
   const fillBg=im=>{const c=bg.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,bg.width,bg.height);if(im)c.drawImage(im,0,0)};
   fillBg();
   const px=()=>fg.width/21;
-  if(bgSrc){const im=new Image();im.onload=()=>{size(im.naturalWidth,im.naturalHeight);fillBg(im);render()};im.src=bgSrc}
+  if(bgSrc)ready=new Promise(res=>{const im=new Image();im.onload=()=>{size(im.naturalWidth,im.naturalHeight);fillBg(im);render();res()};im.onerror=()=>res();im.src=bgSrc});
   function one(o,gx){gx=gx||g;
     gx.globalCompositeOperation=o.t==='erase'?'destination-out':'source-over';
     gx.strokeStyle=gx.fillStyle='#111';gx.lineWidth=o.t==='erase'?30:LW;gx.lineCap='round';gx.lineJoin='round';
@@ -591,10 +711,10 @@ function initDraw(root,bgSrc){
   fg.onpointerdown=e=>{
     e.preventDefault();fg.setPointerCapture(e.pointerId);const p=pos(e);
     if(tool==='pan'){cur={t:'pan',x:e.clientX,y:e.clientY};return}
-    if(tool==='text'){const s=prompt('Popisek (např. S, k, A):');if(s){ops.push({t:'text',p:p,s:s});render()}return}
+    if(tool==='text'){const s=prompt('Popisek (např. S, k, A):');if(s){ops.push({t:'text',p:p,s:s});render();chg()}return}
     if(tool==='pen'||tool==='erase')cur={t:tool,p:[p]};
     else if(tool==='ruler')cur={t:'line',a:p,b:p};
-    else if(tool==='compass'){const r=parseFloat(rad.value);if(r>0){ops.push({t:'circle',c:p,r:r*px()});info.textContent='Kružnice, r = '+r+' cm';render();return}cur={t:'circle',c:p,r:0}}
+    else if(tool==='compass'){const r=parseFloat(rad.value);if(r>0){ops.push({t:'circle',c:p,r:r*px()});info.textContent='Kružnice, r = '+r+' cm';render();chg();return}cur={t:'circle',c:p,r:0}}
     render();
   };
   fg.onpointermove=e=>{
@@ -606,7 +726,7 @@ function initDraw(root,bgSrc){
     else if(cur.t==='circle'){cur.r=Math.hypot(p[0]-cur.c[0],p[1]-cur.c[1]);info.textContent='Poloměr: '+(cur.r/px()).toFixed(1)+' cm'}
     render();
   };
-  const end=()=>{if(cur){if(cur.t!=='pan')ops.push(cur);cur=null;render()}};
+  const end=()=>{if(cur){const was=cur.t!=='pan';if(was)ops.push(cur);cur=null;render();if(was)chg()}};
   fg.onpointerup=end;fg.onpointercancel=end;
   root.querySelectorAll('.dt').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;root.querySelectorAll('.dt').forEach(x=>x.classList.toggle('sel',x===b))});
   const setZ=v=>{z=Math.min(4,Math.max(1,v));inner.style.width=(z*100)+'%'};
@@ -614,11 +734,11 @@ function initDraw(root,bgSrc){
     if(on&&root.requestFullscreen)root.requestFullscreen().catch(()=>{});
     if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
   root.querySelectorAll('.da').forEach(b=>b.onclick=()=>{const a=b.dataset.act;
-    if(a==='undo'){ops.pop();render()}else if(a==='clear'){ops=[];render()}
+    if(a==='undo'){ops.pop();render();chg()}else if(a==='clear'){ops=[];render();chg()}
     else if(a==='zin')setZ(z+.5);else if(a==='zout')setZ(z-.5);
     else if(a==='full')setFull(!root.classList.contains('full'))});
   document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&root.classList.contains('full'))setFull(false)});
-  root.__n=()=>ops.length;
+  root.__n=()=>ops.length;root.__getOps=()=>ops.slice();root.__setOps=a=>{ops=a.slice();render()};root.__ready=ready;
   root.__strokes=()=>{const c=document.createElement('canvas');c.width=fg.width;c.height=fg.height;const x=c.getContext('2d');for(const o of ops)if(o.t!=='text')one(o,x);return c};
   root.__img=()=>{
     const w=bg.width,h=bg.height,k=Math.min(1,1400/w),o=document.createElement('canvas');
@@ -636,14 +756,7 @@ function agrid(codes,cols,rowCls,cellCls){
   h+=codes.map(c=>'<tr class="'+rowCls+'" data-c="'+esc(c)+'">'+(hasL?'<td class="rl">'+esc(c)+'</td>':'')+cols.map(x=>'<td class="'+cellCls+' cell" data-l="'+x.l+'"></td>').join('')+'</tr>').join('');
   return h+'</table>';
 }
-function show(){
-  bar();const q=$('quiz');
-  if(idx>=run.length){
-    q.innerHTML='<div class="card center"><h1>'+'Hotovo!'+'</h1><div class="muted">Celkem máš '+xp+' XP</div><button id="back" style="width:100%">Zpět do knihovny</button></div>';
-    $('back').onclick=()=>{$('quiz').classList.add('hide');$('home').classList.remove('hide');$('fill').style.width='0'};
-    return;
-  }
-  const t=run[idx];
+function taskMeta(t){
   let type=t.type||'result',forceAN=false;
   const KM={};Object.keys(t.keyMap||{}).forEach(k=>{KM[k]={...t.keyMap[k],answer:cleanAns(t.keyMap[k].answer)}});
   const ks=Object.keys(KM).filter(k=>k===String(t.n)||k.indexOf(t.n+'.')===0).map(k=>KM[k].answer).filter(Boolean);
@@ -651,6 +764,10 @@ function show(){
   else if(ks.length&&ks.every(a=>/^[A-F]$/.test(a)))type='mc';
   if(/sestrojte|nar.{1,2}sujte|propisovac|obt.{1,2}hn.{1,2}te/i.test(t.text||'')){type='draw';forceAN=false}
   const subs=subsOf(t),codes=subs.length>1?subs:[''];
+  return{type,forceAN,KM,ks,codes};
+}
+function widgetHTML(t,meta){
+  const {type,forceAN,ks,codes}=meta;
   const lab=c=>c?'<div class="sublab">Podúloha '+esc(c)+'</div>':'';
   const wrap=(c,inner)=>c?'<div class="sub">'+lab(c)+inner+'</div>':inner;
   let widget='';
@@ -666,29 +783,9 @@ function show(){
     widget=codes.map(c=>wrap(c,'<label class="f">Tvůj postup řešení<textarea class="ansSteps" placeholder="Napiš sem svůj postup…"></textarea></label><label class="f">Výsledek<input type="text" class="ansVal" placeholder="Výsledek"></label>')).join('');
   else
     widget=codes.map(c=>wrap(c,'<label class="f">Tvoje odpověď<input type="text" class="ansVal" placeholder="Výsledek"></label>')).join('');
-  q.innerHTML='<div class="card"><span class="chip">Ročník '+esc(t.year)+' · úloha '+t.n+'</span><div class="muted">'+esc(t.name)+'</div>'
-    +(t.ctx?'<div class="muted">Společné zadání</div><img class="pg" src="'+t.ctx+'" alt="Společné zadání">':'')
-    +'<img class="pg" src="'+t.img+'" alt="Zadání úlohy">'
-    +widget
-    +'<button id="rev">Zobrazit řešení</button><div id="sol" class="sol hide"></div></div>';
-  if(type==='draw')initDraw(q.querySelector('.draw'),t.ctx||'');
-  if(type==='mc')q.querySelectorAll('.mcrow').forEach(row=>row.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{row.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
-  if(type==='yesno')q.querySelectorAll('.ynrow').forEach(row=>row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
-
-  $('rev').onclick=async()=>{
-    const mine=[...q.querySelectorAll(type==='mc'?'.mcrow':type==='yesno'?'.ynrow':'.ansVal')].map(el=>
-      type==='mc'||type==='yesno'?((el.querySelector('.sel')||{}).dataset||{}).l||'':el.value.trim());
-    $('rev').classList.add('hide');const s=$('sol');s.classList.remove('hide');
-    let ai=null;
-    if(type==='draw'){
-      const dr=q.querySelector('.draw');
-      if(dr&&dr.__n&&dr.__n()===0)ai={ok:false,feedback:'Nic jsi nenakreslil.'};
-      else if(dr){
-        s.innerHTML='<div class="muted">Vyhodnocuji kresbu…</div>';
-        try{ai=await judgeDraw(t,dr)}catch(e){ai={err:String(e.message||e)}}
-      }
-    }
-    const km=KM;
+  return widget;
+}
+function gradeKit(t){
     const nums=x=>(String(x).replace(/(\d),(?=\d)/g,'$1.').replace(/(\d)\s+(?=\d{3}\b)/g,'$1').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number).sort((u,v)=>u-v);
     const norm=x=>String(x).toLowerCase().replace(/²/g,'2').replace(/³/g,'3').replace(/[^a-z0-9á-ž]/gi,'');
     const clean=x=>String(x).replace(/\s*(max\.\s*)?\d+\s*b\.?\s*$/i,'').replace(/\s*a postup řešení/i,'').replace(/["„“”]/g,'').trim();
@@ -726,8 +823,12 @@ function show(){
         return norm(u)!==''&&norm(u)===norm(a);
       });
     };
-    const checks=codes.map((c,i)=>{
-      const key=km[c||String(t.n)];
+  return{clean,same};
+}
+function computeChecks(t,meta,mine,ai){
+  const {type,codes,KM}=meta,{clean,same}=gradeKit(t);
+    return codes.map((c,i)=>{
+      const key=KM[c||String(t.n)];
       if(type==='draw'){
         if(ai&&!ai.err)return{ok:ai.ok,key:null,c,my:'',fb:ai.feedback};
         return{ok:null,key:null,c,my:'',err:ai&&ai.err};
@@ -735,18 +836,51 @@ function show(){
       if(!key||!key.answer)return{ok:null,key:null,c,my:mine[i]||''};
       return{ok:same(mine[i]||'',key.answer),key:clean(key.answer),c,my:mine[i]||'',pts:key.points};
     });
+}
+function show(){
+  bar();const q=$('quiz');
+  if(idx>=run.length){
+    q.innerHTML='<div class="card center"><h1>'+'Hotovo!'+'</h1><div class="muted">Celkem máš '+xp+' XP</div><button id="back" style="width:100%">Zpět do knihovny</button></div>';
+    $('back').onclick=()=>{$('quiz').classList.add('hide');$('home').classList.remove('hide');$('fill').style.width='0'};
+    return;
+  }
+  const t=run[idx],meta=taskMeta(t),{type,KM,codes}=meta,widget=widgetHTML(t,meta);
+  q.innerHTML='<div class="card"><span class="chip">Ročník '+esc(t.year)+' · úloha '+t.n+'</span><div class="muted">'+esc(t.name)+'</div>'
+    +(t.ctx?'<div class="muted">Společné zadání</div><img class="pg" src="'+t.ctx+'" alt="Společné zadání">':'')
+    +'<img class="pg" src="'+t.img+'" alt="Zadání úlohy">'
+    +widget
+    +'<button id="rev">Zobrazit řešení</button><div id="sol" class="sol hide"></div></div>';
+  if(type==='draw')initDraw(q.querySelector('.draw'),t.ctx||'');
+  if(type==='mc')q.querySelectorAll('.mcrow').forEach(row=>row.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{row.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
+  if(type==='yesno')q.querySelectorAll('.ynrow').forEach(row=>row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
+
+  $('rev').onclick=async()=>{
+    const mine=[...q.querySelectorAll(type==='mc'?'.mcrow':type==='yesno'?'.ynrow':'.ansVal')].map(el=>
+      type==='mc'||type==='yesno'?((el.querySelector('.sel')||{}).dataset||{}).l||'':el.value.trim());
+    $('rev').classList.add('hide');const s=$('sol');s.classList.remove('hide');
+    let ai=null;
+    if(type==='draw'){
+      const dr=q.querySelector('.draw');
+      if(dr&&dr.__n&&dr.__n()===0)ai={ok:false,feedback:'Nic jsi nenakreslil.'};
+      else if(dr){
+        s.innerHTML='<div class="muted">Vyhodnocuji kresbu…</div>';
+        try{ai=await judgeDraw(t,dr)}catch(e){ai={err:String(e.message||e)}}
+      }
+    }
+    const checks=computeChecks(t,{type,codes,KM},mine,ai);
     let h='<h3>Kontrola</h3><div class="qtext">'+checks.map(r=>
       '<p>'+(r.c?'<b>'+esc(r.c)+':</b> ':'')+(r.ok===null?'Tohle jde ověřit jen ručně (postup / obrázek)'+(r.err?' <span class="muted">· porovnání selhalo: '+esc(r.err)+'</span>':(r.fb?' <span class="muted">· '+esc(r.fb)+'</span>':''))
         :(r.ok?'<b style="color:var(--gd)">Správně</b>':'<b style="color:var(--red)">Špatně</b>')+(r.fb!==undefined?' <span class="muted">· '+esc(r.fb)+'</span>':' <span class="muted">· tvoje odpověď: '+esc(r.my||'—')+' · správně: <b>'+esc(r.key)+'</b></span>'))+'</p>').join('')+'</div>';
     const known=checks.filter(r=>r.ok!==null);
     const auto=known.length&&known.length===checks.length;
-    if(t.key)h+='<button id="keyImgTog" class="ghost">Zobrazit obrázek klíče</button><img class="pg hide" id="keyImg" src="'+t.key+'" alt="Klíč řešení">';
-    else if(t.keyPages)h+='<button id="keyImgTog" class="ghost">Zobrazit celý klíč</button><div id="keyImg" class="hide">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Klíč">').join('')+'</div>';
+    if(t.key)h+='<button id="keyImgTog" class="ghost">Klíč k této úloze</button><img class="pg hide" id="keyImg" src="'+t.key+'" alt="Klíč řešení">';
+    if(t.keyPages)h+='<button id="keyPgTog" class="ghost">Zobrazit celý arch řešení</button><div id="keyPg" class="hide col">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Arch řešení">').join('')+'</div>';
     const okN=checks.filter(r=>r.ok===true).length,unk=checks.filter(r=>r.ok===null||(type==='draw'&&r.ok===false));
     if(unk.length)h+='<h3>'+(type==='draw'?'Posuď kresbu sám':'Tyhle podúlohy posuď sám')+'</h3>'+agrid(unk.map(r=>r.c||''),[{l:'1',t:'DOBŘE'},{l:'0',t:'ŠPATNĚ'}],'ynrow man','yn');
     h+='<div class="chip" id="gain" style="align-self:center">+'+okN*10+' XP</div><button id="nx">Další úloha</button>';
     s.innerHTML=h;
     if($('keyImgTog'))$('keyImgTog').onclick=()=>{$('keyImg').classList.toggle('hide')};
+    if($('keyPgTog'))$('keyPgTog').onclick=()=>{$('keyPg').classList.toggle('hide')};
     const man=()=>[...s.querySelectorAll('.man')].filter(r=>{const x=r.querySelector('.sel');return x&&x.dataset.l==='1'}).length;
     const upd=()=>{$('gain').textContent='+'+(okN+man())*10+' XP'};
     s.querySelectorAll('.man').forEach(row=>row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');upd()}));
@@ -754,6 +888,213 @@ function show(){
     s.scrollIntoView({behavior:'smooth',block:'start'});
   };
 }
+
+/* ===== Celý test se záznamovým archem ===== */
+let ex=null;
+const EXAM_MIN=70;
+const answered=t=>{const s=ex.ans[t.n];return s.v.some(x=>x)||s.s.some(x=>x&&x.trim())||s.ops.length>0};
+const fmtT=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function fillTests(){
+  const s=$('testSel'),cur=s.value;
+  s.innerHTML=lib.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.name)+' · '+o.tasks.length+(o.det?' úloh':' stran')+'</option>').join('')||'<option value="">Knihovna je prázdná</option>';
+  if(lib.some(o=>o.id===cur))s.value=cur;
+  examInfo();
+}
+function examInfo(){
+  const o=lib.find(x=>x.id===$('testSel').value),el=$('examInfo');
+  if(!o){el.textContent='';return}
+  el.textContent=o.archDraw&&Object.keys(o.archDraw).length
+    ?'Záznamový arch nalezen: rýsovat budeš přímo na archu (úlohy '+Object.keys(o.archDraw).join(', ')+').'
+    :'K tomuhle testu není arch, rýsuje se na podkladu ze zadání. Arch přidáš jako soubor …_arch.pdf.';
+}
+function refreshNav(){
+  if(!ex)return;
+  $('fill').style.width=Math.round(ex.tasks.filter(answered).length/ex.tasks.length*100)+'%';
+  document.querySelectorAll('#exNav .nv').forEach((b,k)=>b.classList.toggle('ok',answered(ex.tasks[k])));
+}
+function updT(){
+  const el=$('exT');if(!el||!ex)return;
+  const s=(Date.now()-ex.t0)/1000;
+  if(ex.timed){
+    const left=EXAM_MIN*60-s;el.textContent=fmtT(left);el.classList.toggle('low',left<300);
+    if(left<=0&&!ex.warned){ex.warned=1;alert('Čas vypršel. Doporučuju teď test odevzdat.')}
+  }else el.textContent=fmtT(s);
+}
+function archBox(t,inSheet){
+  const meta=ex.meta[t.n],st=ex.ans[t.n],type=meta.type;
+  const el=document.createElement('div');el.className='abox';
+  el.innerHTML='<div class="gut"><span>'+t.n+'</span>'+(inSheet?'<button type="button" class="golink">zadání ›</button>':'')+'</div><div class="abody">'
+    +(type==='draw'?'<div class="tag">'+(t.arch?'Rýsuješ přímo na archu.':'K úloze není arch, rýsuješ na podkladu ze zadání.')+'</div>':'')
+    +widgetHTML(t,meta)+'</div>';
+  if(type==='mc'||type==='yesno'){
+    el.querySelectorAll(type==='mc'?'.mcrow':'.ynrow').forEach((row,i)=>{
+      const cells=[...row.querySelectorAll('.cell')];
+      cells.forEach(b=>{
+        if(st.v[i]===b.dataset.l)b.classList.add('sel');
+        b.onclick=()=>{const was=b.classList.contains('sel');cells.forEach(x=>x.classList.remove('sel'));st.v[i]=was?'':b.dataset.l;if(!was)b.classList.add('sel');refreshNav()};
+      });
+    });
+  }else if(type==='draw'){
+    const dr=el.querySelector('.draw');initDraw(dr,t.arch||t.ctx||'');dr.__setOps(st.ops);
+    dr.__onchange=()=>{st.ops=dr.__getOps();refreshNav()};
+  }else{
+    el.querySelectorAll('.ansVal').forEach((inp,i)=>{inp.value=st.v[i]||'';inp.oninput=()=>{st.v[i]=inp.value.trim();refreshNav()}});
+    el.querySelectorAll('.ansSteps').forEach((ta,i)=>{ta.value=st.s[i]||'';ta.oninput=()=>{st.s[i]=ta.value;refreshNav()}});
+  }
+  if(inSheet)el.querySelector('.golink').onclick=()=>{ex.i=ex.tasks.indexOf(t);ex.view='task';showEx();window.scrollTo(0,0)};
+  return el;
+}
+function startExam(o,timed){
+  if(!o||!o.tasks.length){say('Nejdřív přidej test do knihovny.');return}
+  if(ex&&ex.tick)clearInterval(ex.tick);
+  const tasks=o.tasks.map(t=>({...t,name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap,arch:(o.archDraw||{})[t.n]||''}));
+  ex={o,tasks,meta:{},ans:{},i:0,view:'task',t0:Date.now(),timed:!!timed,tick:null,warned:0};
+  tasks.forEach(t=>{const m=taskMeta(t);ex.meta[t.n]=m;ex.ans[t.n]={v:m.codes.map(()=>''),s:m.codes.map(()=>''),ops:[]}});
+  $('home').classList.add('hide');$('quiz').classList.remove('hide');
+  ex.tick=setInterval(updT,1000);
+  showEx();window.scrollTo(0,0);
+}
+function exitExam(){
+  if(ex&&ex.tick)clearInterval(ex.tick);
+  ex=null;$('quiz').innerHTML='';$('quiz').classList.add('hide');$('home').classList.remove('hide');$('fill').style.width='0';window.scrollTo(0,0);
+}
+function showEx(){
+  const q=$('quiz'),n=ex.tasks.length;
+  q.innerHTML='<div class="exhead"><div class="seg" id="exSeg"><button type="button" data-v="task">Zadání</button><button type="button" data-v="sheet">Záznamový arch</button></div><div class="timer" id="exT"></div><button type="button" class="ghost" id="exQuit">Zrušit</button></div>'
+    +'<div class="nav" id="exNav">'+ex.tasks.map((t,k)=>'<button type="button" class="nv" data-k="'+k+'">'+t.n+'</button>').join('')+'</div><div class="exbody" id="exBody"></div>';
+  document.querySelectorAll('#exSeg button').forEach(b=>{b.classList.toggle('on',b.dataset.v===ex.view);b.onclick=()=>{if(ex.view!==b.dataset.v){ex.view=b.dataset.v;showEx();window.scrollTo(0,0)}}});
+  document.querySelectorAll('#exNav .nv').forEach(b=>{const k=+b.dataset.k;b.classList.toggle('cur',ex.view==='task'&&k===ex.i);b.onclick=()=>{ex.i=k;ex.view='task';showEx();window.scrollTo(0,0)}});
+  $('exQuit').onclick=()=>{if(confirm('Opravdu zrušit test? Odpovědi se ztratí.'))exitExam()};
+  const body=$('exBody');
+  if(ex.view==='task'){
+    const t=ex.tasks[ex.i],c=document.createElement('div');c.className='card';
+    c.innerHTML='<span class="chip">Úloha '+t.n+' z '+n+'</span><div class="muted">'+esc(t.name)+'</div>'
+      +(t.ctx?'<div class="muted">Společné zadání</div><img class="pg" src="'+t.ctx+'" alt="Společné zadání">':'')
+      +'<img class="pg" src="'+t.img+'" alt="Zadání úlohy">';
+    body.appendChild(c);
+    const l=document.createElement('div');l.className='muted';l.textContent='Zápis do záznamového archu';body.appendChild(l);
+    body.appendChild(archBox(t,false));
+    const r=document.createElement('div');r.className='row';
+    r.innerHTML='<button type="button" class="ghost" id="exPrev" style="padding:11px 14px;font-size:14px">Předchozí</button><button type="button" id="exNext"></button>';
+    body.appendChild(r);
+    const last=ex.i===n-1;
+    $('exPrev').disabled=ex.i===0;
+    $('exNext').textContent=last?'Přejít na arch':'Další úloha';
+    $('exPrev').onclick=()=>{ex.i--;showEx();window.scrollTo(0,0)};
+    $('exNext').onclick=()=>{if(last)ex.view='sheet';else ex.i++;showEx();window.scrollTo(0,0)};
+  }else{
+    const sh=document.createElement('div');sh.className='sheet';
+    sh.innerHTML='<div class="sheethead"><b>Záznamový arch</b><span class="muted">'+esc(ex.o.name)+' · odpovědi můžeš vyplnit tady nebo u jednotlivých úloh</span></div>';
+    ex.tasks.forEach(t=>sh.appendChild(archBox(t,true)));
+    body.appendChild(sh);
+    const f=document.createElement('button');f.type='button';f.id='exFinish';f.textContent='Odevzdat a vyhodnotit';body.appendChild(f);
+    f.onclick=()=>{const u=ex.tasks.filter(t=>!answered(t)).length;if(!u||confirm('Nevyplněných úloh: '+u+'. Opravdu odevzdat?'))finishEx()};
+  }
+  refreshNav();updT();
+}
+async function judgeOffscreen(t,st){
+  const host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0;width:900px;visibility:hidden';
+  host.innerHTML=DRAWHTML;document.body.appendChild(host);
+  const dr=host.querySelector('.draw'),bg=t.arch||t.ctx||'';
+  let ai,img=null;
+  try{
+    initDraw(dr,bg);await dr.__ready;dr.__setOps(st.ops);
+    img=dr.__img();
+    ai=await judgeDraw(bg?{...t,ctx:bg}:t,dr);
+  }catch(e){ai={err:String(e.message||e)}}
+  host.remove();
+  return{ai,img};
+}
+async function finishEx(){
+  clearInterval(ex.tick);
+  $('quiz').innerHTML='<div class="card center"><h1>Vyhodnocuji…</h1><div class="muted" id="exProg">Kontroluji odpovědi</div></div>';
+  window.scrollTo(0,0);
+  const out=[],drawN=ex.tasks.filter(t=>ex.meta[t.n].type==='draw'&&ex.ans[t.n].ops.length).length;let dn=0;
+  for(const t of ex.tasks){
+    const meta=ex.meta[t.n],st=ex.ans[t.n];let ai=null,img=null;
+    if(meta.type==='draw'){
+      if(!st.ops.length)ai={ok:false,feedback:'Nic jsi nenakreslil.'};
+      else{const p=$('exProg');if(p)p.textContent='Vyhodnocuji rýsování '+(++dn)+' z '+drawN+'…';const r=await judgeOffscreen(t,st);ai=r.ai;img=r.img}
+    }
+    out.push({t,meta,st,img,checks:computeChecks(t,meta,st.v,ai)});
+  }
+  renderResults(out);
+}
+function renderResults(out){
+  const q=$('quiz');
+  out.forEach(r=>r.checks.forEach(c=>{c.draw=r.meta.type==='draw';c.p=c.pts??((r.meta.KM[String(r.t.n)]||{}).points)??1;c.man=null}));
+  const pend=c=>c.ok===null&&c.man===null;
+  const canMan=c=>c.ok===null||(c.ok===false&&c.draw);
+  const earned=c=>(c.ok===true||c.man===1)?c.p:0;
+  const sum=(r,f)=>r.checks.reduce((a,c)=>a+f(c),0);
+  const max=out.reduce((s,r)=>s+sum(r,c=>c.p),0);
+  const tstate=r=>{const e=sum(r,earned),m=sum(r,c=>c.p);if(r.checks.some(pend))return['man','Posuď'];return e>=m?['ok','Správně']:e===0?['bad','Špatně']:['part','Částečně']};
+  const line=c=>'<p>'+(c.c?'<b>'+esc(c.c)+':</b> ':'')+(c.ok===null
+    ?'Tohle jde ověřit jen ručně'+(c.err?' <span class="muted">· porovnání selhalo: '+esc(c.err)+'</span>':(c.fb?' <span class="muted">· '+esc(c.fb)+'</span>':''))
+    :(c.ok?'<b style="color:var(--gd)">Správně</b>':'<b style="color:var(--red)">Špatně</b>')
+      +(c.fb!==undefined?' <span class="muted">· '+esc(c.fb)+'</span>':' <span class="muted">· tvoje odpověď: '+esc(c.my||'—')+' · správně: <b>'+esc(c.key)+'</b></span>'))+'</p>';
+  const taskHTML=(r,ti)=>{
+    const t=r.t,[cls,lb]=tstate(r);let b='';
+    if(t.ctx)b+='<div class="muted">Společné zadání</div><img class="pg" src="'+t.ctx+'" alt="Společné zadání">';
+    b+='<img class="pg" src="'+t.img+'" alt="Zadání úlohy"><div class="qtext">'+r.checks.map(line).join('')+'</div>';
+    const steps=r.st.s.map((s,i)=>s&&s.trim()?'<p class="muted"><b>Tvůj postup'+(r.meta.codes[i]?' ('+esc(r.meta.codes[i])+')':'')+':</b> '+esc(s).replace(/\n/g,'<br>')+'</p>':'').join('');
+    if(steps)b+='<div class="qtext">'+steps+'</div>';
+    if(r.img)b+='<div class="muted">Tvoje kresba (červeně)</div><img class="pg" src="'+r.img+'" alt="Tvoje kresba">';
+    if(t.key)b+='<details class="kd"><summary>Klíč k této úloze</summary><img class="pg" src="'+t.key+'" alt="Klíč řešení"></details>';
+    if(t.keyPages)b+='<details class="kd"><summary>Celý arch řešení</summary><div class="col">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Arch řešení">').join('')+'</div></details>';
+    const un=r.checks.filter(canMan);
+    if(un.length)b+='<h3>'+(r.meta.type==='draw'?'Posuď kresbu sám':'Tyhle podúlohy posuď sám')+'</h3><div class="manbox" data-t="'+ti+'">'+agrid(un.map(c=>c.c||''),[{l:'1',t:'DOBŘE'},{l:'0',t:'ŠPATNĚ'}],'ynrow man','yn')+'</div>';
+    return '<details class="rc"><summary><span class="rn">'+t.n+'</span><span class="rt"><span class="bd '+cls+'" id="rb'+ti+'">'+lb+'</span></span><span class="rp" id="rp'+ti+'"></span></summary><div class="rb">'+b+'</div></details>';
+  };
+  q.innerHTML='<div class="card center"><div class="muted">'+esc(ex.o.name)+' · výsledek</div><div class="score" id="sc"></div><div class="pbar"><i id="spb"></i></div><div class="cnts" id="cnts"></div>'
+    +'<div class="muted">Body se berou z klíče tam, kde šly přečíst, jinak 1 b. za podúlohu. Postupy a rýsování si můžeš posoudit sám v rozbalené úloze.</div></div>'
+    +out.map(taskHTML).join('')
+    +'<div class="row"><button type="button" class="ghost" id="exAgain" style="padding:11px 14px;font-size:14px">Znovu</button><button type="button" id="exDone">Uložit XP a zpět</button></div>';
+  const refresh=()=>{
+    const sc=out.reduce((s,r)=>s+sum(r,earned),0);
+    $('sc').textContent=sc+' / '+max+' b.';
+    $('spb').style.width=(max?sc/max*100:0)+'%';
+    let g=0,b=0,p=0;
+    out.forEach(r=>r.checks.forEach(c=>{if(pend(c))p++;else if(earned(c)>0)g++;else b++}));
+    $('cnts').innerHTML='<span class="bd ok">'+g+' správně</span><span class="bd bad">'+b+' špatně</span>'+(p?'<span class="bd man">'+p+' k posouzení</span>':'');
+    out.forEach((r,ti)=>{
+      const [cls,lb]=tstate(r),el=$('rb'+ti);
+      el.className='bd '+cls;el.textContent=lb;
+      $('rp'+ti).textContent=sum(r,earned)+' / '+sum(r,c=>c.p)+' b.';
+    });
+  };
+  q.querySelectorAll('.manbox').forEach(box=>{
+    const r=out[+box.dataset.t],un=r.checks.filter(canMan);
+    box.querySelectorAll('.man').forEach(row=>{
+      const c=un.find(x=>(x.c||'')===row.dataset.c);
+      row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');c.man=+b.dataset.l;refresh()});
+    });
+  });
+  $('exAgain').onclick=()=>startExam(ex.o,ex.timed);
+  $('exDone').onclick=()=>{
+    const g=out.reduce((s,r)=>s+r.checks.filter(c=>earned(c)>0).length,0);
+    xp+=g*10;$('xp').textContent=xp;try{localStorage.setItem('cm_xp',JSON.stringify(xp))}catch(e){}
+    exitExam();
+  };
+  refresh();window.scrollTo(0,0);
+}
+function setMode(m){
+  if(m!=='exam')m='train';
+  $('trainBox').classList.toggle('hide',m==='exam');$('examBox').classList.toggle('hide',m!=='exam');
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  try{localStorage.setItem('cm_mode',m)}catch(e){}
+}
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$('testSel').onchange=examInfo;
+function syncFull(){
+  const v=$('yearSel').value,b=$('startFull'),o=v.startsWith('t:')?lib.find(x=>'t:'+x.id===v):null;
+  b.classList.toggle('hide',!o);if(o)b.textContent='Místo toho napsat celý test: '+o.name;
+}
+$('yearSel').onchange=syncFull;
+$('startFull').onclick=()=>{const o=lib.find(x=>'t:'+x.id===$('yearSel').value);if(!o)return;$('testSel').value=o.id;examInfo();startExam(o,$('timed').checked)};
+$('startExam').onclick=()=>startExam(lib.find(o=>o.id===$('testSel').value),$('timed').checked);
+setMode(ls('cm_mode')||'train');
+
 dbAll().then(a=>{lib=a;renderLib();autoLoad()});
 renderLib();
 </script>
