@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cermat trénink</title>
+<style>
+:root{--bg:#f7f9fa;--card:#fff;--text:#2b2b2b;--muted:#6b7a86;--green:#58cc02;--gd:#46a302;--blue:#1cb0f6;--red:#ff4b4b;--border:#e5e5e5;--shadow:#e0e0e0;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1417;--card:#1b2226;--text:#eef2f4;--muted:#93a3ad;--border:#2a3338;--shadow:#000;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1417;--card:#1b2226;--text:#eef2f4;--muted:#93a3ad;--border:#2a3338;--shadow:#000;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{width:100%;max-width:640px;padding:14px 16px 30px;display:flex;flex-direction:column;gap:14px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);display:flex;align-items:center;gap:12px;padding:8px 0;z-index:5}
+.bar{flex:1;height:14px;background:var(--border);border-radius:8px;overflow:hidden}
+.fill{height:100%;background:var(--green);width:0;transition:width .3s}
+.stat{font-weight:800;white-space:nowrap}
+.card{background:var(--card);border:2px solid var(--border);border-radius:18px;padding:16px;box-shadow:0 4px 0 var(--shadow);display:flex;flex-direction:column;gap:12px}
+h1{font-size:20px;margin:0}h3{margin:0;font-size:15px}
+.muted{color:var(--muted);font-size:13px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700}
+input[type=file],select,input[type=text],textarea{background:var(--bg);color:var(--text);border:2px solid var(--border);border-radius:10px;padding:8px;font-size:13px;font-family:inherit;width:100%}
+textarea{min-height:90px;resize:vertical}
+.qtext{font-size:15px;line-height:1.45}
+.qtext p{margin:6px 0}
+.qtext .vt{color:var(--text);background:var(--bg);border:2px solid var(--text);padding:10px 12px;border-radius:4px;margin:8px 0;font-size:14px;line-height:1.4}
+.qtext .pts{display:inline-block;font-size:11px;font-weight:800;color:var(--blue);margin-bottom:2px}
+.qtext .subitem{margin:3px 0 3px 16px;position:relative}
+.qtext .subitem::before{content:"•";position:absolute;left:-14px;color:var(--muted)}
+.qtext .choiceline{margin:3px 0 3px 10px}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.opt{flex:1 0 54px;background:var(--bg);color:var(--text);border:2px solid var(--border);box-shadow:none;font-weight:800;padding:10px 6px}
+.opt.sel{background:var(--blue);border-color:var(--blue);color:#fff}
+.yn{flex:1}.yn.sel{background:var(--blue);border-color:var(--blue);color:#fff}
+.ynrow{align-items:center}
+button{border:none;border-radius:12px;padding:13px;font-weight:800;font-size:15px;color:#fff;cursor:pointer;background:var(--green);box-shadow:0 3px 0 var(--gd)}
+button:disabled{opacity:.5}
+button.red{background:var(--red);box-shadow:0 3px 0 #c93a3a}
+button.ghost{background:transparent;color:var(--muted);box-shadow:none;border:2px solid var(--border);padding:6px 10px;font-size:13px}
+.row{display:flex;gap:10px}.row>button{flex:1}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;border:2px solid var(--border);border-radius:12px;padding:8px 10px;font-size:14px;font-weight:600}
+.chip{align-self:flex-start;background:var(--blue);color:#fff;font-weight:800;font-size:12px;padding:4px 10px;border-radius:20px}
+.pg{width:100%;height:auto;display:block;background:#fff;border-radius:10px;border:1px solid var(--border)}
+.sol{border-top:2px dashed var(--border);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.hide{display:none!important}
+#theme{padding:4px 8px;font-size:16px;line-height:1}
+.center{text-align:center;align-items:center}
+.sub{display:flex;flex-direction:column;gap:6px;border-left:3px solid var(--blue);padding-left:10px}
+.sublab{font-size:12px;font-weight:800;color:var(--blue)}
+</style>
+<script>
+(function(){
+  var modes=['auto','light','dark'],icons={auto:'🌗',light:'☀️',dark:'🌙'},names={auto:'automaticky',light:'světlý',dark:'tmavý'};
+  var m='auto';try{m=localStorage.getItem('cm_theme')||'auto'}catch(e){}
+  if(modes.indexOf(m)<0)m='auto';
+  function apply(){
+    var r=document.documentElement;
+    if(m==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',m);
+    var b=document.getElementById('theme');
+    if(b){b.textContent=icons[m];b.title='Motiv: '+names[m]+' (klikni pro změnu)'}
+  }
+  apply();
+  document.addEventListener('DOMContentLoaded',function(){
+    apply();
+    document.getElementById('theme').onclick=function(){
+      m=modes[(modes.indexOf(m)+1)%3];
+      try{localStorage.setItem('cm_theme',m)}catch(e){}
+      apply();
+    };
+  });
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="bar"><div class="fill" id="fill"></div></div><div class="stat">⭐ <span id="xp">0</span> XP</div><button id="theme" class="ghost" title="Motiv: automaticky / světlý / tmavý">🌗</button></div>
+
+  <div id="home" style="display:flex;flex-direction:column;gap:14px">
+    <div class="card">
+      <h1>Přidej test z Cermatu</h1>
+      <div class="muted">Stáhni si oficiální PDF (test + klíč řešení) z prijimacky.cermat.cz. Soubory se zpracují jen ve tvém prohlížeči a zůstanou uložené u tebe.</div>
+      <label class="f">Testový sešit (PDF)<input type="file" id="fTest" accept="application/pdf"></label>
+      <label class="f">Klíč správných řešení (PDF, nepovinné)<input type="file" id="fKey" accept="application/pdf"></label>
+      <button id="add">Přidat do knihovny</button>
+      <div class="muted">Nebo vyber celou složku <b>cermat/</b> – dvojice <i>…_zadani.pdf</i> + <i>…_reseni.pdf</i> se spárují podle jména. Složka <b>cermat/</b> vedle tohoto souboru se načte sama, když stránku otevřeš přes server (např. <code>python -m http.server</code>).</div>
+      <label class="f">Složka s testy<input type="file" id="fDir" webkitdirectory multiple></label>
+      <div class="muted" id="msg"></div>
+    </div>
+    <div class="card">
+      <h3>Knihovna</h3>
+      <div id="list" class="muted">Zatím prázdná.</div>
+      <label class="f">Ročník<select id="yearSel"></select></label>
+      <button id="start">Začít trénink (10 úloh)</button>
+    </div>
+  </div>
+
+  <div id="quiz" class="hide"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let lib=[],xp=0,lives=5,run=[],idx=0;
+function fmtQ(text){
+  const lines=(text||'').split(/\r?\n/).map(l=>l.trim()).filter(l=>l
+    &&!/^©\s*Centrum/i.test(l)
+    &&!/^Informace veřejně/i.test(l)
+    &&!/^\(?CZVV\)?$/i.test(l)
+    &&!/^\d{1,2}$/.test(l));
+  if(!lines.length)return'';
+  let html='',i=0;
+  const isBoundary=l=>/^max\.?\s*\d/i.test(l)||/^\d+\s*(bod|body|bodů)\b/i.test(l)||/^\d{1,2}[\s.]/.test(l)||/^VÝCHOZÍ TEXT/i.test(l);
+  while(i<lines.length){
+    const l=lines[i];
+    if(/^VÝCHOZÍ TEXT/i.test(l)){
+      const buf=[l];i++;
+      while(i<lines.length&&!isBoundary(lines[i])){buf.push(lines[i]);i++}
+      html+='<div class="vt">'+buf.map(esc).join('<br>')+'</div>';
+      continue;
+    }
+    if(/^max\.?\s*\d/i.test(l)||/^\d+\s*(bod|body|bodů)\b/i.test(l)){html+='<div class="pts">'+esc(l)+'</div>';i++;continue}
+    if(/^\d{1,2}\.\d\b/.test(l)){html+='<div class="subitem">'+esc(l)+'</div>';i++;continue}
+    if(/^[A-E]\)/.test(l)){html+='<div class="choiceline">'+esc(l)+'</div>';i++;continue}
+    html+='<p>'+esc(l)+'</p>';i++;
+  }
+  return html;
+}
+function classify(text){
+  const t=text||'';
+  if((t.match(/\b[A-E]\)/g)||[]).length>=3)return'mc';
+  if(/\bANO\b/.test(t)&&/\bNE\b/.test(t))return'yesno';
+  if(/postup/i.test(t))return'steps';
+  return'result';
+}
+try{xp=+JSON.parse(localStorage.getItem('cm_xp')||'0')||0}catch(e){}
+$('xp').textContent=xp;
+
+/* ---- ukládání (IndexedDB) ---- */
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('cermat',1);r.onupgradeneeded=()=>r.result.createObjectStore('t',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function dbAll(){try{const d=await idb();return await new Promise(res=>{const q=d.transaction('t').objectStore('t').getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>res([])})}catch(e){return[]}}
+async function dbPut(o){try{(await idb()).transaction('t','readwrite').objectStore('t').put(o)}catch(e){}}
+async function dbDel(id){try{(await idb()).transaction('t','readwrite').objectStore('t').delete(id)}catch(e){}}
+
+/* ---- zpracování PDF ---- */
+function crop(pages,a,b){
+  const W=pages[0].width,segs=[];let H=0;
+  for(let p=a.page;p<=b.page;p++){
+    const ph=pages[p].height,y0=p===a.page?a.y:ph*.06,y1=p===b.page?Math.min(ph,b.y):ph;
+    if(y1-y0>24){segs.push([p,y0,y1]);H+=y1-y0}
+  }
+  const c=document.createElement('canvas');c.width=W;c.height=Math.max(1,H);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  let o=0;for(const [p,y0,y1] of segs){g.drawImage(pages[p],0,y0,W,y1-y0,0,o,W,y1-y0);o+=y1-y0}
+  return c.toDataURL('image/jpeg',.82);
+}
+async function processFile(file,say,keepPages){
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  const pages=[],raw=[];let W=0;
+  for(let p=1;p<=pdf.numPages;p++){
+    say(file.name+': strana '+p+' z '+pdf.numPages);
+    const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
+    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+    await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    pages.push(c);W=vp.width;
+    if(p>1){
+      const tc=await page.getTextContent();
+      for(const it of tc.items){
+        if(!it.str.trim())continue;
+        const[x,y]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);
+        raw.push({page:p-1,x,y,h:it.height||8,ph:vp.height,o:it.str});
+      }
+    }
+  }
+  /* Testy CERMATu mají rozbitou textovou vrstvu (kódy glyfů místo písmen, řídicí znaky místo číslic):
+     písmena a číslice jsou posunuté o 29. Rozpoznáme to a opravíme, OCR není potřeba. */
+  const garbled=raw.some(r=>/[\x01-\x08\x0b-\x1f]/.test(r.o));
+  const dec=t=>garbled?[...t].map(ch=>{const c=ch.charCodeAt(0);return c>=3&&c<=100?String.fromCharCode(c+29):ch}).join(''):t;
+  raw.forEach(r=>r.s=dec(r.o).trim());
+  const bodyHs=raw.filter(r=>r.s.length>18).map(r=>r.h).sort((a,b)=>a-b);
+  const bodyH=bodyHs.length?bodyHs[Math.floor(bodyHs.length/2)]:9;
+  const ev=[];let end=null,exp=1,nm=0;
+  for(const r of raw){
+    const o={page:r.page,y:Math.max(0,r.y-r.h*2-6)};
+    const m=r.s.match(/^(\d{1,2})(?:\s|$)/);
+    const isolated=r.s.length<=3,bigger=r.h>=bodyH*1.2;
+    if(m&&+m[1]>=exp&&+m[1]<=exp+3&&r.x<W*.18&&r.y>r.ph*.06&&r.y<r.ph*.94&&(isolated||bigger)){
+      ev.push({...o,t:'m',num:+m[1]});exp=+m[1]+1;nm++;
+    }else if(/CHOZ.{0,2}\s*TEXT/i.test(r.s))ev.push({...o,t:'v'});
+    else if(/^ZKONTROLUJTE/i.test(r.s)&&!end)end=o;
+  }
+  const det=nm>=3,tasks=[];
+  const rowsIn=(a,b)=>{
+    const rows=[];
+    for(const r of raw){
+      if(r.page<a.page||(r.page===a.page&&r.y<a.y))continue;
+      if(b&&(r.page>b.page||(r.page===b.page&&r.y>=b.y)))continue;
+      let row=rows.find(w=>w.page===r.page&&Math.abs(w.y-r.y)<6);
+      if(!row){row={page:r.page,y:r.y,it:[]};rows.push(row)}
+      row.it.push(r);
+    }
+    return rows.sort((p,q)=>p.page-q.page||p.y-q.y).map(w=>w.it.sort((p,q)=>p.x-q.x).map(i=>i.s).join(' ')).join('\n');
+  };
+  if(det){
+    let ctx=null;
+    ev.forEach((a,k)=>{
+      const nx=ev[k+1],b=nx||(end&&end.page>=a.page?end:{page:a.page,y:Infinity});
+      if(a.t==='v'){
+        const nm2=ev.slice(k+1).find(e=>e.t==='m');
+        ctx=crop(pages,a,nm2||b);
+      }else{
+        tasks.push({n:a.num,img:crop(pages,a,b),ctx:ctx,text:keepPages?'':rowsIn(a,nx&&nx.t==='v'?nx:b)});
+      }
+    });
+    tasks.forEach(t=>{if(!keepPages)t.type=classify(t.text)});
+  }else pages.slice(1).forEach((c,i)=>tasks.push({n:i+1,img:c.toDataURL('image/jpeg',.8),text:'',type:'result'}));
+  return{tasks,det,pageImgs:keepPages?pages.map(c=>c.toDataURL('image/jpeg',.7)):null};
+}
+/* Klíč správných řešení má (na rozdíl od zadání) normální, nerozbitý text,
+   takže ho jde přečíst přímo z PDF a vytáhnout "Úloha / Body / Správné řešení"
+   po řádcích (seskupeno podle y-pozice, ne podle pořadí v PDF streamu). */
+async function processKey(file,say){
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  const items=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    say(file.name+': čtu klíč, strana '+p+' z '+pdf.numPages);
+    const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
+    const tc=await page.getTextContent();
+    for(const it of tc.items){
+      const s=it.str.trim();if(!s)continue;
+      const[x,y]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);
+      items.push({page:p,x,y,s});
+    }
+  }
+  const rows=[];
+  for(const it of items){
+    let row=rows.find(r=>r.page===it.page&&Math.abs(r.y-it.y)<6);
+    if(!row){row={page:it.page,y:it.y,items:[]};rows.push(row)}
+    row.items.push(it);
+  }
+  const map={};
+  for(const row of rows){
+    row.items.sort((a,b)=>a.x-b.x);
+    const text=row.items.map(i=>i.s).join(' ').replace(/\s+/g,' ').trim();
+    const m=text.match(/^(\d{1,2}(?:\.\d)?)\b\s*(.*)$/);
+    if(!m||!m[2])continue;
+    const num=m[1];let rest=m[2].trim();
+    const pm=rest.match(/max\.?\s*(\d+)\s*b\.?|(?:^|\s)(\d+)\s*b\.?(?:\s|$)/i);
+    const points=pm?+(pm[1]||pm[2]):null;
+    let type='result';
+    if(/postup řešení/i.test(rest)){type='steps';rest=rest.replace(/a?\s*postup řešení/i,'').trim()}
+    else if(/^[A-F]$/.test(rest.replace(/^(max\.?\s*\d+\s*b\.?|\d+\s*b\.?)\s*/i,'').trim()))type='mc';
+    const answer=rest.replace(/^(max\.?\s*\d+\s*b\.?|\d+\s*b\.?)\s*/i,'').trim();
+    if(!map[num]||answer)map[num]={type,answer,points};
+  }
+  return map;
+}
+
+/* ---- knihovna ---- */
+const say=t=>$('msg').textContent=t;
+function renderLib(){
+  $('list').innerHTML=lib.length?'':'Zatím prázdná.';
+  lib.forEach(o=>{
+    const d=document.createElement('div');d.className='item';
+    d.innerHTML='<span>'+esc(o.name)+' · '+o.tasks.length+(o.det?' úloh':' stran')+((o.tasks.some(t=>t.key)||o.keyPages)?' · klíč ✓':'')+'</span>';
+    const b=document.createElement('button');b.className='ghost';b.textContent='✕';
+    b.onclick=()=>{lib=lib.filter(x=>x.id!==o.id);dbDel(o.id);renderLib()};
+    d.appendChild(b);$('list').appendChild(d);
+  });
+  const ys=[...new Set(lib.map(o=>o.year))].sort(),cur=$('yearSel').value;
+  $('yearSel').innerHTML='<option value="">Všechny</option>'+ys.map(y=>'<option>'+esc(y)+'</option>').join('');
+  $('yearSel').value=ys.includes(cur)?cur:'';
+}
+async function addPair(f,k,src){
+  const t=await processFile(f,say,false);let keyPages=null,keyMap=null;
+  if(k){
+    keyMap=await processKey(k,say).catch(()=>null);
+    const kk=await processFile(k,say,true);
+    if(kk.det&&kk.tasks.length>=t.tasks.length)t.tasks.forEach((x,i)=>x.key=kk.tasks[i].img);
+    else keyPages=kk.pageImgs;
+  }
+  const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',name:f.name.replace(/\.pdf$/i,'').replace(/_zadani/i,''),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det};
+  lib.push(o);dbPut(o);renderLib();
+  say(t.det?'Hotovo: '+o.name+' – rozpoznáno '+t.tasks.length+' úloh.':o.name+': úlohy se nepodařilo oddělit, test je rozdělený po stranách.');
+}
+const pairKey=n=>n.replace(/\.pdf$/i,'').toLowerCase().replace(/_(zadani|reseni)/,'');
+/* items: [{name, get:()=>Promise<File>}] – spáruje zadání a řešení podle jména a přidá nové testy */
+async function importItems(items){
+  const tests=items.filter(i=>/zadani/i.test(i.name)),keys=items.filter(i=>/reseni/i.test(i.name));
+  let n=0;
+  for(const ti of tests){
+    const pk=pairKey(ti.name);
+    if(lib.some(o=>o.src===pk))continue;
+    const ki=keys.find(x=>pairKey(x.name)===pk);
+    try{await addPair(await ti.get(),ki?await ki.get():null,pk);n++}
+    catch(e){say('Nepodařilo se zpracovat '+ti.name+': '+(e.message||e))}
+  }
+  if(!n)say(tests.length?'Všechny testy ze složky už v knihovně jsou.':'Ve složce nejsou soubory *_zadani.pdf.');
+}
+$('add').onclick=async()=>{
+  const f=$('fTest').files[0],k=$('fKey').files[0];
+  if(!f){say('Nejdřív vyber PDF s testem.');return}
+  $('add').disabled=true;
+  try{await addPair(f,k,pairKey(f.name))}catch(e){say('Soubor se nepodařilo přečíst: '+(e.message||e))}
+  $('add').disabled=false;
+};
+$('fDir').onchange=async()=>{
+  const fs=[...$('fDir').files].filter(f=>/\.pdf$/i.test(f.name));
+  $('fDir').disabled=true;
+  await importItems(fs.map(f=>({name:f.name,get:async()=>f})));
+  $('fDir').disabled=false;$('fDir').value='';
+};
+/* automatické načtení ze složky cermat/ (funguje přes http, ne přes file://) */
+async function autoLoad(){
+  let names=[];
+  try{
+    const r=await fetch('cermat/index.json');
+    if(r.ok)names=await r.json();
+  }catch(e){}
+  if(!names.length){
+    try{
+      const r=await fetch('cermat/');
+      if(r.ok){
+        const html=await r.text();
+        names=[...html.matchAll(/href="([^"?#]+\.pdf)"/gi)].map(m=>decodeURIComponent(m[1].split('/').pop()));
+      }
+    }catch(e){}
+  }
+  names=[...new Set(names)];
+  if(!names.length)return;
+  say('Načítám testy ze složky cermat/…');
+  await importItems(names.map(n=>({name:n,get:async()=>{
+    const r=await fetch('cermat/'+encodeURIComponent(n));
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return new File([await r.blob()],n,{type:'application/pdf'});
+  }})));
+}
+
+/* ---- trénink ---- */
+function setLives(){}
+function bar(){$('fill').style.width=Math.round(idx/run.length*100)+'%'}
+$('start').onclick=()=>{
+  const y=$('yearSel').value;
+  let pool=[];lib.filter(o=>!y||o.year===y).forEach(o=>o.tasks.forEach(t=>pool.push({...t,name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap})));
+  if(!pool.length){say('Nejdřív přidej alespoň jeden test.');return}
+  run=pool.sort(()=>Math.random()-.5).slice(0,10);idx=0;lives=5;setLives();
+  $('home').classList.add('hide');$('quiz').classList.remove('hide');show();
+};
+function subsOf(t){
+  const n=String(t.n),set=new Set();
+  for(const m of (t.text||'').matchAll(/^\s*(\d{1,2})\.(\d)\b/gm))if(m[1]===n)set.add(m[1]+'.'+m[2]);
+  Object.keys(t.keyMap||{}).forEach(k=>{if(k.indexOf(n+'.')===0)set.add(k)});
+  return[...set].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+}
+function show(){
+  bar();const q=$('quiz');
+  if(idx>=run.length){
+    q.innerHTML='<div class="card center"><div style="font-size:52px">'+'🏆'+'</div><h1>'+'Hotovo!'+'</h1><div class="muted">Celkem máš '+xp+' XP</div><button id="back" style="width:100%">Zpět do knihovny</button></div>';
+    $('back').onclick=()=>{$('quiz').classList.add('hide');$('home').classList.remove('hide');$('fill').style.width='0'};
+    return;
+  }
+  const t=run[idx];
+  const type=t.type||'result';
+  const subs=subsOf(t),codes=subs.length>1?subs:[''];
+  const lab=c=>c?'<div class="sublab">Podúloha '+esc(c)+'</div>':'';
+  const wrap=(c,inner)=>c?'<div class="sub">'+lab(c)+inner+'</div>':inner;
+  let widget='';
+  if(type==='mc'){
+    const letters=/\bF\)/.test(t.text||'')?['A','B','C','D','E','F']:['A','B','C','D','E'];
+    widget=codes.map(c=>wrap(c,'<div class="choices mcrow">'+letters.map(l=>'<button class="opt" data-l="'+l+'">'+l+'</button>').join('')+'</div>')).join('');
+  }
+  else if(type==='yesno')
+    widget=codes.map(c=>wrap(c,'<div class="row ynrow"><button class="yn" data-l="A">✅ Ano</button><button class="yn" data-l="N">❌ Ne</button></div>')).join('');
+  else if(type==='steps')
+    widget=codes.map(c=>wrap(c,'<label class="f">Tvůj postup řešení<textarea class="ansSteps" placeholder="Napiš sem svůj postup…"></textarea></label><label class="f">Výsledek<input type="text" class="ansVal" placeholder="Výsledek"></label>')).join('');
+  else
+    widget=codes.map(c=>wrap(c,'<label class="f">Tvoje odpověď<input type="text" class="ansVal" placeholder="Výsledek"></label>')).join('');
+  q.innerHTML='<div class="card"><span class="chip">Ročník '+esc(t.year)+' · úloha '+t.n+'</span><div class="muted">'+esc(t.name)+'</div>'
+    +(t.ctx?'<div class="muted">Společné zadání</div><img class="pg" src="'+t.ctx+'" alt="Společné zadání">':'')
+    +'<img class="pg" src="'+t.img+'" alt="Zadání úlohy">'
+    +widget
+    +'<button id="rev">Zobrazit řešení</button><div id="sol" class="sol hide"></div></div>';
+  if(type==='mc')q.querySelectorAll('.mcrow').forEach(row=>row.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{row.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
+  if(type==='yesno')q.querySelectorAll('.ynrow').forEach(row=>row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
+
+  $('rev').onclick=()=>{
+    const mine=[...q.querySelectorAll(type==='mc'?'.mcrow':type==='yesno'?'.ynrow':'.ansVal')].map(el=>
+      type==='mc'||type==='yesno'?((el.querySelector('.sel')||{}).dataset||{}).l||'':el.value.trim());
+    $('rev').classList.add('hide');const s=$('sol');s.classList.remove('hide');
+    const km=t.keyMap||{};
+    const nums=x=>(String(x).replace(/(\d),(?=\d)/g,'$1.').replace(/(\d)\s+(?=\d{3}\b)/g,'$1').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number).sort((u,v)=>u-v);
+    const norm=x=>String(x).toLowerCase().replace(/[^a-z0-9á-ž]/gi,'');
+    const same=(u,k)=>{
+      const nk=nums(k);
+      if(nk.length){const nu=nums(u);return nu.length===nk.length&&nu.every((v,i)=>Math.abs(v-nk[i])<1e-6)}
+      return norm(u)!==''&&norm(u)===norm(k);
+    };
+    const checks=codes.map((c,i)=>{
+      const key=km[c||String(t.n)];
+      if(!key||!key.answer)return{ok:null,key:null,c,my:mine[i]||''};
+      return{ok:same(mine[i]||'',key.answer),key:key.answer,c,my:mine[i]||'',pts:key.points};
+    });
+    let h='<h3>Kontrola</h3><div class="qtext">'+checks.map(r=>
+      '<p>'+(r.c?'<b>'+esc(r.c)+':</b> ':'')+(r.ok===null?'❔ tohle jde ověřit jen ručně (postup / obrázek)'
+        :(r.ok?'✅ správně':'❌ špatně')+' <span class="muted">· tvoje odpověď: '+esc(r.my||'—')+' · správně: <b>'+esc(r.key)+'</b></span>')+'</p>').join('')+'</div>';
+    const known=checks.filter(r=>r.ok!==null);
+    const auto=known.length&&known.length===checks.length;
+    if(t.key)h+='<button id="keyImgTog" class="ghost">🖼️ Zobrazit obrázek klíče</button><img class="pg hide" id="keyImg" src="'+t.key+'" alt="Klíč řešení">';
+    else if(t.keyPages)h+='<button id="keyImgTog" class="ghost">🖼️ Zobrazit celý klíč</button><div id="keyImg" class="hide">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Klíč">').join('')+'</div>';
+    const okN=checks.filter(r=>r.ok===true).length,unk=checks.filter(r=>r.ok===null);
+    if(unk.length)h+='<h3>Tyhle podúlohy posuď sám</h3>'+unk.map(r=>'<div class="row ynrow man" data-c="'+esc(r.c)+'"><div class="muted" style="flex:0 0 40px;align-self:center">'+esc(r.c||'')+'</div><button class="yn" data-l="1">✅ Dobře</button><button class="yn" data-l="0">❌ Špatně</button></div>').join('');
+    h+='<div class="chip" id="gain" style="align-self:center">+'+okN*10+' XP</div><button id="nx">Další úloha</button>';
+    s.innerHTML=h;
+    if($('keyImgTog'))$('keyImgTog').onclick=()=>{$('keyImg').classList.toggle('hide')};
+    const man=()=>[...s.querySelectorAll('.man')].filter(r=>{const x=r.querySelector('.sel');return x&&x.dataset.l==='1'}).length;
+    const upd=()=>{$('gain').textContent='+'+(okN+man())*10+' XP'};
+    s.querySelectorAll('.man').forEach(row=>row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');upd()}));
+    $('nx').onclick=()=>{xp+=(okN+man())*10;$('xp').textContent=xp;try{localStorage.setItem('cm_xp',JSON.stringify(xp))}catch(e){}idx++;show()};
+    s.scrollIntoView({behavior:'smooth',block:'start'});
+  };
+}
+dbAll().then(a=>{lib=a;renderLib();autoLoad()});
+renderLib();
+</script>
+</body>
+</html>
