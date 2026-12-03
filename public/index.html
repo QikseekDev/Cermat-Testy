@@ -14,14 +14,14 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,B
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
 .wrap{width:100%;max-width:640px;padding:14px 16px 30px;display:flex;flex-direction:column;gap:14px}
 .top{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);display:flex;align-items:center;gap:12px;padding:8px 0;z-index:5}
-.bar{flex:1;height:14px;background:var(--border);border-radius:8px;overflow:hidden}
+.bar{flex:1;height:8px;background:var(--border);border-radius:2px;overflow:hidden}
 .fill{height:100%;background:var(--green);width:0;transition:width .3s}
 .stat{font-weight:800;white-space:nowrap}
-.card{background:var(--card);border:2px solid var(--border);border-radius:18px;padding:16px;box-shadow:0 4px 0 var(--shadow);display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:12px}
 h1{font-size:20px;margin:0}h3{margin:0;font-size:15px}
 .muted{color:var(--muted);font-size:13px}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700}
-input[type=file],select,input[type=text],textarea{background:var(--bg);color:var(--text);border:2px solid var(--border);border-radius:10px;padding:8px;font-size:13px;font-family:inherit;width:100%}
+input[type=file],select,input[type=text],textarea{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:8px;font-size:13px;font-family:inherit;width:100%}
 textarea{min-height:90px;resize:vertical}
 .qtext{font-size:15px;line-height:1.45}
 .qtext p{margin:6px 0}
@@ -31,21 +31,25 @@ textarea{min-height:90px;resize:vertical}
 .qtext .subitem::before{content:"•";position:absolute;left:-14px;color:var(--muted)}
 .qtext .choiceline{margin:3px 0 3px 10px}
 .choices{display:flex;flex-wrap:wrap;gap:8px}
-.opt{flex:1 0 54px;background:var(--bg);color:var(--text);border:2px solid var(--border);box-shadow:none;font-weight:800;padding:10px 6px}
-.opt.sel{background:var(--blue);border-color:var(--blue);color:#fff}
-.yn{flex:1}.yn.sel{background:var(--blue);border-color:var(--blue);color:#fff}
-.ynrow{align-items:center}
-button{border:none;border-radius:12px;padding:13px;font-weight:800;font-size:15px;color:#fff;cursor:pointer;background:var(--green);box-shadow:0 3px 0 var(--gd)}
+.ag{border-collapse:collapse;width:100%;table-layout:fixed;margin:4px 0}
+.ag th,.ag td{border:1px solid var(--text);text-align:center;padding:0;height:42px;font-size:14px;font-weight:600}
+.ag th{font-size:12px;letter-spacing:.04em;background:transparent}
+.ag .rl{width:56px;font-size:13px}
+.ag td.cell{cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.ag td.cell:hover{background:var(--border)}
+.ag td.cell.sel{font-size:24px;line-height:1}
+.ag td.cell.sel::after{content:"X"}
+button{border:1px solid var(--text);border-radius:4px;padding:11px 14px;font-weight:600;font-size:14px;color:var(--bg);cursor:pointer;background:var(--text)}
 button:disabled{opacity:.5}
-button.red{background:var(--red);box-shadow:0 3px 0 #c93a3a}
-button.ghost{background:transparent;color:var(--muted);box-shadow:none;border:2px solid var(--border);padding:6px 10px;font-size:13px}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--border);padding:6px 10px;font-size:13px}
 .row{display:flex;gap:10px}.row>button{flex:1}
-.item{display:flex;align-items:center;justify-content:space-between;gap:8px;border:2px solid var(--border);border-radius:12px;padding:8px 10px;font-size:14px;font-weight:600}
-.chip{align-self:flex-start;background:var(--blue);color:#fff;font-weight:800;font-size:12px;padding:4px 10px;border-radius:20px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--border);border-radius:4px;padding:8px 10px;font-size:14px;font-weight:600}
+.chip{align-self:flex-start;background:var(--blue);color:#fff;font-weight:600;font-size:12px;padding:3px 8px;border-radius:3px}
 .pg{width:100%;height:auto;display:block;background:#fff;border-radius:10px;border:1px solid var(--border)}
 .sol{border-top:2px dashed var(--border);padding-top:12px;display:flex;flex-direction:column;gap:10px}
 .hide{display:none!important}
-#theme{padding:4px 8px;font-size:16px;line-height:1}
+#theme{padding:5px 10px;font-size:12px;line-height:1.2}
 .center{text-align:center;align-items:center}
 .sub{display:flex;flex-direction:column;gap:6px;border-left:3px solid var(--blue);padding-left:10px}
 .sublab{font-size:12px;font-weight:800;color:var(--blue)}
@@ -63,7 +67,7 @@ button.ghost{background:transparent;color:var(--muted);box-shadow:none;border:2p
 </style>
 <script>
 (function(){
-  var modes=['auto','light','dark'],icons={auto:'🌗',light:'☀️',dark:'🌙'},names={auto:'automaticky',light:'světlý',dark:'tmavý'};
+  var modes=['auto','light','dark'],icons={auto:'Auto',light:'Světlý',dark:'Tmavý'},names={auto:'automaticky',light:'světlý',dark:'tmavý'};
   var m='auto';try{m=localStorage.getItem('cm_theme')||'auto'}catch(e){}
   if(modes.indexOf(m)<0)m='auto';
   function apply(){
@@ -86,7 +90,7 @@ button.ghost{background:transparent;color:var(--muted);box-shadow:none;border:2p
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><div class="bar"><div class="fill" id="fill"></div></div><div class="stat">⭐ <span id="xp">0</span> XP</div><button id="theme" class="ghost" title="Motiv: automaticky / světlý / tmavý">🌗</button></div>
+  <div class="top"><div class="bar"><div class="fill" id="fill"></div></div><div class="stat"><span id="xp">0</span> XP</div><button id="theme" class="ghost" title="Motiv: automaticky / světlý / tmavý">Auto</button></div>
 
   <div id="home" style="display:flex;flex-direction:column;gap:14px">
     <div class="card">
@@ -339,8 +343,8 @@ function renderLib(){
   $('list').innerHTML=lib.length?'':'Zatím prázdná.';
   lib.forEach(o=>{
     const d=document.createElement('div');d.className='item';
-    d.innerHTML='<span>'+esc(o.name)+' · '+o.tasks.length+(o.det?' úloh':' stran')+((o.tasks.some(t=>t.key)||o.keyPages)?' · klíč ✓':'')+'</span>';
-    const b=document.createElement('button');b.className='ghost';b.textContent='✕';
+    d.innerHTML='<span>'+esc(o.name)+' · '+o.tasks.length+(o.det?' úloh':' stran')+((o.tasks.some(t=>t.key)||o.keyPages)?' · klíč':'')+'</span>';
+    const b=document.createElement('button');b.className='ghost';b.textContent='Odebrat';
     b.onclick=()=>{lib=lib.filter(x=>x.id!==o.id);dbDel(o.id);renderLib()};
     d.appendChild(b);$('list').appendChild(d);
   });
@@ -437,9 +441,9 @@ function subsOf(t){
   return[...set].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 }
 const DRAWHTML='<div class="draw"><div class="dtools">'
-+'<button class="ghost dt sel" data-tool="pen">✏️ Tužka</button><button class="ghost dt" data-tool="ruler">📏 Pravítko</button><button class="ghost dt" data-tool="compass">⭕ Kružítko</button><button class="ghost dt" data-tool="text">🔤 Popisek</button><button class="ghost dt" data-tool="erase">🧽 Guma</button><button class="ghost dt" data-tool="pan">✋ Posun</button>'
++'<button class="ghost dt sel" data-tool="pen">Tužka</button><button class="ghost dt" data-tool="ruler">Pravítko</button><button class="ghost dt" data-tool="compass">Kružítko</button><button class="ghost dt" data-tool="text">Popisek</button><button class="ghost dt" data-tool="erase">Guma</button><button class="ghost dt" data-tool="pan">Posun</button>'
 +'<input type="number" class="drad" step="0.1" min="0" placeholder="r (cm)" title="Pevný poloměr kružítka v cm, prázdné = táhni od středu">'
-+'<button class="ghost da" data-act="undo">↩️</button><button class="ghost da" data-act="clear">🗑️</button><button class="ghost da" data-act="zout">－</button><button class="ghost da" data-act="zin">＋</button><button class="ghost da" data-act="full">⛶</button></div>'
++'<button class="ghost da" data-act="undo">Zpět</button><button class="ghost da" data-act="clear">Smazat vše</button><button class="ghost da" data-act="zout">Oddálit</button><button class="ghost da" data-act="zin">Přiblížit</button><button class="ghost da" data-act="full">Celá obrazovka</button></div>'
 +'<div class="dstage"><div class="dinner"><canvas class="dbg"></canvas><canvas class="dfg"></canvas></div></div>'
 +'<div class="muted dinfo">Pravítko = rovná čára (táhni), kružítko = táhni od středu, nebo zadej poloměr a klepni na střed.</div></div>';
 function initDraw(root,bgSrc){
@@ -505,10 +509,16 @@ function initDraw(root,bgSrc){
     return o.toDataURL('image/jpeg',.85);
   };
 }
+function agrid(codes,cols,rowCls,cellCls){
+  const hasL=codes.length>1||codes[0]!=='';
+  let h='<table class="ag"><tr>'+(hasL?'<th class="rl"></th>':'')+cols.map(c=>'<th>'+esc(c.t)+'</th>').join('')+'</tr>';
+  h+=codes.map(c=>'<tr class="'+rowCls+'" data-c="'+esc(c)+'">'+(hasL?'<td class="rl">'+esc(c)+'</td>':'')+cols.map(x=>'<td class="'+cellCls+' cell" data-l="'+x.l+'"></td>').join('')+'</tr>').join('');
+  return h+'</table>';
+}
 function show(){
   bar();const q=$('quiz');
   if(idx>=run.length){
-    q.innerHTML='<div class="card center"><div style="font-size:52px">'+'🏆'+'</div><h1>'+'Hotovo!'+'</h1><div class="muted">Celkem máš '+xp+' XP</div><button id="back" style="width:100%">Zpět do knihovny</button></div>';
+    q.innerHTML='<div class="card center"><h1>'+'Hotovo!'+'</h1><div class="muted">Celkem máš '+xp+' XP</div><button id="back" style="width:100%">Zpět do knihovny</button></div>';
     $('back').onclick=()=>{$('quiz').classList.add('hide');$('home').classList.remove('hide');$('fill').style.width='0'};
     return;
   }
@@ -525,12 +535,12 @@ function show(){
   let widget='';
   if(type==='mc'){
     const letters=forceAN?['A','N']:(/\bF\)/.test(t.text||'')||/\(A.{1,3}F\)/.test(t.text||'')||ks.includes('F')||ks.length>1)?['A','B','C','D','E','F']:['A','B','C','D','E'];
-    widget=codes.map(c=>wrap(c,'<div class="choices mcrow">'+letters.map(l=>'<button class="opt" data-l="'+l+'">'+l+'</button>').join('')+'</div>')).join('');
+    widget=agrid(codes,letters.map(l=>({l:l,t:l})),'mcrow','opt');
   }
   else if(type==='draw')
     widget=DRAWHTML;
   else if(type==='yesno')
-    widget=codes.map(c=>wrap(c,'<div class="row ynrow"><button class="yn" data-l="A">✅ Ano</button><button class="yn" data-l="N">❌ Ne</button></div>')).join('');
+    widget=agrid(codes,[{l:'A',t:'ANO'},{l:'N',t:'NE'}],'ynrow','yn');
   else if(type==='steps')
     widget=codes.map(c=>wrap(c,'<label class="f">Tvůj postup řešení<textarea class="ansSteps" placeholder="Napiš sem svůj postup…"></textarea></label><label class="f">Výsledek<input type="text" class="ansVal" placeholder="Výsledek"></label>')).join('');
   else
@@ -553,7 +563,7 @@ function show(){
       const dr=q.querySelector('.draw');
       if(dr&&dr.__n&&dr.__n()===0)ai={ok:false,feedback:'Nic jsi nenakreslil.'};
       else if(ls('cm_or_key')&&dr){
-        s.innerHTML='<div class="muted">⏳ Vyhodnocuji kresbu…</div>';
+        s.innerHTML='<div class="muted">Vyhodnocuji kresbu…</div>';
         try{ai=await judgeDraw(t,dr.__img())}catch(e){ai={err:String(e.message||e)}}
       }
     }
@@ -605,14 +615,14 @@ function show(){
       return{ok:same(mine[i]||'',key.answer),key:clean(key.answer),c,my:mine[i]||'',pts:key.points};
     });
     let h='<h3>Kontrola</h3><div class="qtext">'+checks.map(r=>
-      '<p>'+(r.c?'<b>'+esc(r.c)+':</b> ':'')+(r.ok===null?'❔ tohle jde ověřit jen ručně (postup / obrázek)'+(r.err?' <span class="muted">· AI selhala: '+esc(r.err)+'</span>':(type==='draw'&&!ls('cm_or_key')?' <span class="muted">· pro automatické hodnocení nastav OpenRouter klíč na úvodní stránce</span>':''))
-        :(r.ok?'✅ správně':'❌ špatně')+(r.fb!==undefined?' <span class="muted">· '+esc(r.fb)+'</span>':' <span class="muted">· tvoje odpověď: '+esc(r.my||'—')+' · správně: <b>'+esc(r.key)+'</b></span>'))+'</p>').join('')+'</div>';
+      '<p>'+(r.c?'<b>'+esc(r.c)+':</b> ':'')+(r.ok===null?'Tohle jde ověřit jen ručně (postup / obrázek)'+(r.err?' <span class="muted">· AI selhala: '+esc(r.err)+'</span>':(type==='draw'&&!ls('cm_or_key')?' <span class="muted">· pro automatické hodnocení nastav OpenRouter klíč na úvodní stránce</span>':''))
+        :(r.ok?'<b style="color:var(--gd)">Správně</b>':'<b style="color:var(--red)">Špatně</b>')+(r.fb!==undefined?' <span class="muted">· '+esc(r.fb)+'</span>':' <span class="muted">· tvoje odpověď: '+esc(r.my||'—')+' · správně: <b>'+esc(r.key)+'</b></span>'))+'</p>').join('')+'</div>';
     const known=checks.filter(r=>r.ok!==null);
     const auto=known.length&&known.length===checks.length;
-    if(t.key)h+='<button id="keyImgTog" class="ghost">🖼️ Zobrazit obrázek klíče</button><img class="pg hide" id="keyImg" src="'+t.key+'" alt="Klíč řešení">';
-    else if(t.keyPages)h+='<button id="keyImgTog" class="ghost">🖼️ Zobrazit celý klíč</button><div id="keyImg" class="hide">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Klíč">').join('')+'</div>';
+    if(t.key)h+='<button id="keyImgTog" class="ghost">Zobrazit obrázek klíče</button><img class="pg hide" id="keyImg" src="'+t.key+'" alt="Klíč řešení">';
+    else if(t.keyPages)h+='<button id="keyImgTog" class="ghost">Zobrazit celý klíč</button><div id="keyImg" class="hide">'+t.keyPages.map(u=>'<img class="pg" src="'+u+'" alt="Klíč">').join('')+'</div>';
     const okN=checks.filter(r=>r.ok===true).length,unk=checks.filter(r=>r.ok===null);
-    if(unk.length)h+='<h3>Tyhle podúlohy posuď sám</h3>'+unk.map(r=>'<div class="row ynrow man" data-c="'+esc(r.c)+'"><div class="muted" style="flex:0 0 40px;align-self:center">'+esc(r.c||'')+'</div><button class="yn" data-l="1">✅ Dobře</button><button class="yn" data-l="0">❌ Špatně</button></div>').join('');
+    if(unk.length)h+='<h3>Tyhle podúlohy posuď sám</h3>'+agrid(unk.map(r=>r.c||''),[{l:'1',t:'DOBŘE'},{l:'0',t:'ŠPATNĚ'}],'ynrow man','yn');
     h+='<div class="chip" id="gain" style="align-self:center">+'+okN*10+' XP</div><button id="nx">Další úloha</button>';
     s.innerHTML=h;
     if($('keyImgTog'))$('keyImgTog').onclick=()=>{$('keyImg').classList.toggle('hide')};
@@ -628,3 +638,4 @@ renderLib();
 </script>
 </body>
 </html>
+
