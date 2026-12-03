@@ -105,6 +105,12 @@ button.ghost{background:transparent;color:var(--muted);box-shadow:none;border:2p
       <label class="f">Ročník<select id="yearSel"></select></label>
       <button id="start">Začít trénink (10 úloh)</button>
     </div>
+    <div class="card">
+      <h3>Vyhodnocení kreslení (AI)</h3>
+      <div class="muted">Kresbu posoudí AI s podporou obrázků přes OpenRouter a uzná i jiné správné postupy než ve vzorovém klíči. Klíč se ukládá jen v tomhle prohlížeči a posílá se jen na openrouter.ai. Bez klíče se kresba hodnotí ručně.</div>
+      <label class="f">OpenRouter API klíč<input type="password" id="orKey" placeholder="sk-or-…" autocomplete="off"></label>
+      <label class="f">Model (musí umět obrázky)<input type="text" id="orModel" placeholder="google/gemini-2.5-flash"></label>
+    </div>
   </div>
 
   <div id="quiz" class="hide"></div>
@@ -118,6 +124,29 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lib=[],xp=0,lives=5,run=[],idx=0;
 /* v klíči je za odpovědí ještě "3 podúlohy 4 b." / "max. 2 b." – odříznout */
+const ls=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const JUDGE_PROMPT='Jsi spravedlivý opravovatel přijímacích zkoušek z matematiky (CERMAT, 9. třída) a posuzuješ rýsování. '
++'Dostaneš: zadání úlohy, případně původní obrázek bez kresby, oficiální klíč (vzorové řešení) a kresbu žáka, ve které jsou čáry, které žák nakreslil, ČERVENĚ. '
++'Rozhodni, zda je kresba žáka správně. Pravidla: vzorové řešení je jen JEDNO z možných – uznej každé správné řešení nebo konstrukci, i když vypadá jinak (jiná poloha, jiné pořadí kroků, jiný platný bod, '
++'jiný správný způsob). Oceňuj geometrickou správnost výsledku podle zadání (polohy, délky, kolmost, rovnoběžnost, popisky, tvar). Tolerance: ruční kresba na telefonu je nepřesná, '
++'odchylky do cca 2 mm (u původního obrázku zhruba do 3 % jeho šířky) a drobná neuhlazenost nejsou chyba. Nevyžaduj konstrukční čáry, pokud je zadání nechce. '
++'Pokud žák nenakreslil to, co zadání žádá, nebo je výsledek zjevně jiný než jakékoli správné řešení, vyhodnoť jako špatně. '
++'Odpověz POUZE JSON bez dalšího textu: {"ok":true nebo false,"feedback":"1–3 stručné věty česky: co je správně a co případně chybí"}.';
+async function judgeDraw(t,studentImg){
+  const key=ls('cm_or_key'),model=ls('cm_or_model')||'google/gemini-2.5-flash';
+  const parts=[{type:'text',text:JUDGE_PROMPT}];
+  const add=(label,url)=>{if(url){parts.push({type:'text',text:label});parts.push({type:'image_url',image_url:{url}})}};
+  add('Obrázek – zadání úlohy:',t.img);
+  add('Obrázek – původní obrázek (bez kresby žáka):',t.ctx);
+  add('Obrázek – oficiální klíč (jedno z možných správných řešení):',t.key);
+  add('Obrázek – kresba žáka (jeho čáry jsou ČERVENĚ):',studentImg);
+  const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model,temperature:0,messages:[{role:'user',content:parts}]})});
+  if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,140));
+  const j=await r.json();
+  const txt=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
+  const m=String(txt).match(/\{[\s\S]*\}/);if(!m)throw new Error('Neplatná odpověď modelu');
+  const o=JSON.parse(m[0]);return{ok:o.ok===true||o.ok==='true',feedback:String(o.feedback||'')};
+}
 const cleanAns=x=>String(x||'').replace(/\s*\d+\s*podúloh\S*/gi,'').replace(/\s*(max\.?\s*)?\d+\s*b\.?\s*$/i,'').trim();
 function fmtQ(text){
   const lines=(text||'').split(/\r?\n/).map(l=>l.trim()).filter(l=>l
@@ -153,6 +182,9 @@ function classify(text){
 }
 try{xp=+JSON.parse(localStorage.getItem('cm_xp')||'0')||0}catch(e){}
 $('xp').textContent=xp;
+$('orKey').value=ls('cm_or_key')||'';$('orModel').value=ls('cm_or_model')||'';
+$('orKey').oninput=()=>{try{localStorage.setItem('cm_or_key',$('orKey').value.trim())}catch(e){}};
+$('orModel').oninput=()=>{try{localStorage.setItem('cm_or_model',$('orModel').value.trim())}catch(e){}};
 
 /* ---- ukládání (IndexedDB) ---- */
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('cermat',1);r.onupgradeneeded=()=>r.result.createObjectStore('t',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
@@ -462,6 +494,16 @@ function initDraw(root,bgSrc){
     else if(a==='zin')setZ(z+.5);else if(a==='zout')setZ(z-.5);
     else if(a==='full')setFull(!root.classList.contains('full'))});
   document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&root.classList.contains('full'))setFull(false)});
+  root.__n=()=>ops.length;
+  root.__img=()=>{
+    const w=bg.width,h=bg.height,k=Math.min(1,1400/w),o=document.createElement('canvas');
+    o.width=Math.round(w*k);o.height=Math.round(h*k);
+    const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(bg,0,0,o.width,o.height);
+    const tc=document.createElement('canvas');tc.width=w;tc.height=h;
+    const y=tc.getContext('2d');y.drawImage(fg,0,0);y.globalCompositeOperation='source-in';y.fillStyle='#e00000';y.fillRect(0,0,w,h);
+    x.drawImage(tc,0,0,o.width,o.height);
+    return o.toDataURL('image/jpeg',.85);
+  };
 }
 function show(){
   bar();const q=$('quiz');
@@ -502,10 +544,19 @@ function show(){
   if(type==='mc')q.querySelectorAll('.mcrow').forEach(row=>row.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{row.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
   if(type==='yesno')q.querySelectorAll('.ynrow').forEach(row=>row.querySelectorAll('.yn').forEach(b=>b.onclick=()=>{row.querySelectorAll('.yn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}));
 
-  $('rev').onclick=()=>{
+  $('rev').onclick=async()=>{
     const mine=[...q.querySelectorAll(type==='mc'?'.mcrow':type==='yesno'?'.ynrow':'.ansVal')].map(el=>
       type==='mc'||type==='yesno'?((el.querySelector('.sel')||{}).dataset||{}).l||'':el.value.trim());
     $('rev').classList.add('hide');const s=$('sol');s.classList.remove('hide');
+    let ai=null;
+    if(type==='draw'){
+      const dr=q.querySelector('.draw');
+      if(dr&&dr.__n&&dr.__n()===0)ai={ok:false,feedback:'Nic jsi nenakreslil.'};
+      else if(ls('cm_or_key')&&dr){
+        s.innerHTML='<div class="muted">⏳ Vyhodnocuji kresbu…</div>';
+        try{ai=await judgeDraw(t,dr.__img())}catch(e){ai={err:String(e.message||e)}}
+      }
+    }
     const km=KM;
     const nums=x=>(String(x).replace(/(\d),(?=\d)/g,'$1.').replace(/(\d)\s+(?=\d{3}\b)/g,'$1').match(/-?\d+(?:\.\d+)?/g)||[]).map(Number).sort((u,v)=>u-v);
     const norm=x=>String(x).toLowerCase().replace(/²/g,'2').replace(/³/g,'3').replace(/[^a-z0-9á-ž]/gi,'');
@@ -546,12 +597,16 @@ function show(){
     };
     const checks=codes.map((c,i)=>{
       const key=km[c||String(t.n)];
-      if(type==='draw'||!key||!key.answer)return{ok:null,key:null,c,my:mine[i]||''};
+      if(type==='draw'){
+        if(ai&&!ai.err)return{ok:ai.ok,key:null,c,my:'',fb:ai.feedback};
+        return{ok:null,key:null,c,my:'',err:ai&&ai.err};
+      }
+      if(!key||!key.answer)return{ok:null,key:null,c,my:mine[i]||''};
       return{ok:same(mine[i]||'',key.answer),key:clean(key.answer),c,my:mine[i]||'',pts:key.points};
     });
     let h='<h3>Kontrola</h3><div class="qtext">'+checks.map(r=>
-      '<p>'+(r.c?'<b>'+esc(r.c)+':</b> ':'')+(r.ok===null?'❔ tohle jde ověřit jen ručně (postup / obrázek)'
-        :(r.ok?'✅ správně':'❌ špatně')+' <span class="muted">· tvoje odpověď: '+esc(r.my||'—')+' · správně: <b>'+esc(r.key)+'</b></span>')+'</p>').join('')+'</div>';
+      '<p>'+(r.c?'<b>'+esc(r.c)+':</b> ':'')+(r.ok===null?'❔ tohle jde ověřit jen ručně (postup / obrázek)'+(r.err?' <span class="muted">· AI selhala: '+esc(r.err)+'</span>':(type==='draw'&&!ls('cm_or_key')?' <span class="muted">· pro automatické hodnocení nastav OpenRouter klíč na úvodní stránce</span>':''))
+        :(r.ok?'✅ správně':'❌ špatně')+(r.fb!==undefined?' <span class="muted">· '+esc(r.fb)+'</span>':' <span class="muted">· tvoje odpověď: '+esc(r.my||'—')+' · správně: <b>'+esc(r.key)+'</b></span>'))+'</p>').join('')+'</div>';
     const known=checks.filter(r=>r.ok!==null);
     const auto=known.length&&known.length===checks.length;
     if(t.key)h+='<button id="keyImgTog" class="ghost">🖼️ Zobrazit obrázek klíče</button><img class="pg hide" id="keyImg" src="'+t.key+'" alt="Klíč řešení">';
