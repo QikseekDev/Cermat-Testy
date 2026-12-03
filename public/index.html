@@ -390,7 +390,7 @@ const pageNums=n=>Array.from({length:n},(_,i)=>i+1);
 
 /* Stránky se zpracovávají souběžně (max. PAGE_CONC); pool drží původní pořadí, takže výsledek je vždy stejný. */
 const PAGE_CONC=3;
-const PARSER_VERSION=3; /* zvýšit při změně zpracování PDF – zneplatní uloženou cache */
+const PARSER_VERSION=4; /* zvýšit při změně zpracování PDF – zneplatní uloženou cache */
 const CTRL=/[\x01-\x08\x0b-\x1f]/;
 /* Rozbitá textová vrstva CERMATu: písmena a číslice jsou posunuté o 29 (viz níže). */
 const unshift29=t=>[...t].map(ch=>{const c=ch.charCodeAt(0);return c>=3&&c<=100?String.fromCharCode(c+29):ch}).join('');
@@ -410,14 +410,20 @@ async function processFile(file,say,keepPages){
       const[x,y]=vp.convertToViewportPoint(it.transform[4],it.transform[5]);
       its.push({x,y,h:it.height||8,o:it.str});
     }
-    /* Rozbitost se posuzuje PO STRANĚ (ne pro celý PDF): jediný řídicí znak v patičce nesmí rozbít normální text,
-       jinak se „13“ přečte jako písmena a úlohy se nenajdou. */
-    const bad=its.filter(r=>CTRL.test(r.o)).length,garbled=its.length>0&&bad/its.length>=.25;
-    const raw=its.map(r=>({page:p-first,x:r.x,y:r.y,h:r.h,ph:vp.height,o:r.o,s:(garbled?unshift29(r.o):r.o).trim()}));
-    return{c,raw};
+    /* statistika pro poznání rozbité textové vrstvy: v normálním textu je ≈ 70–95 % písmen malých,
+       v rozbitém (posunutém o 29) jen ≈ 15–35 % */
+    let lo=0,al=0;
+    for(const r of its)for(const ch of r.o){if(/[a-záčďéěíňóřšťúůýž]/.test(ch)){lo++;al++}else if(/[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/.test(ch))al++}
+    return{c,its,lo,al,ph:vp.height,pg:p-first};
   });
   const pages=res.map(r=>r.c),raw=[];
-  res.forEach(r=>{for(const it of r.raw)raw.push(it)});
+  /* Rozbitost se posuzuje PO STRANĚ podle poměru malých písmen (ne podle řídicích znaků – ty jsou i v normálních PDF,
+     a špatné rozpoznání shodí čísla úloh na písmena). Strana s málo písmeny se řídí celým dokumentem. */
+  const DL=res.reduce((a,r)=>a+r.lo,0),DA=res.reduce((a,r)=>a+r.al,0),docGarbled=DA>=30&&DL/DA<.5;
+  for(const r of res){
+    const garbled=r.al>=30?r.lo/r.al<.5:docGarbled;
+    for(const i of r.its)raw.push({page:r.pg,x:i.x,y:i.y,h:i.h,ph:r.ph,o:i.o,s:(garbled?unshift29(i.o):i.o).trim()});
+  }
   const W=pages.length?pages[0].width:0;
   const bodyHs=raw.filter(r=>r.s.length>18).map(r=>r.h).sort((a,b)=>a-b);
   const bodyH=bodyHs.length?bodyHs[Math.floor(bodyHs.length/2)]:9;
