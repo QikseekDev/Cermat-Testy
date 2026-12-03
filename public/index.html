@@ -143,8 +143,9 @@ function fmtQ(text){
 }
 function classify(text){
   const t=text||'';
-  if((t.match(/\b[A-E]\)/g)||[]).length>=3)return'mc';
   if(/\bANO\b/.test(t)&&/\bNE\b/.test(t))return'yesno';
+  const mcLines=t.split(/\r?\n/).filter(l=>/^[A-E]\)/.test(l.trim())).length;
+  if(mcLines>=3)return'mc';
   if(/postup/i.test(t))return'steps';
   return'result';
 }
@@ -266,7 +267,7 @@ async function processKey(file,say){
     if(/postup řešení/i.test(rest)){type='steps';rest=rest.replace(/a?\s*postup řešení/i,'').trim()}
     else if(/^[A-F]$/.test(rest.replace(/^(max\.?\s*\d+\s*b\.?|\d+\s*b\.?)\s*/i,'').trim()))type='mc';
     const answer=rest.replace(/^(max\.?\s*\d+\s*b\.?|\d+\s*b\.?)\s*/i,'').trim();
-    if(!map[num]||answer)map[num]={type,answer,points};
+    if(!map[num]||answer)map[num]={type,answer,points,page:row.page};
   }
   return map;
 }
@@ -292,6 +293,17 @@ async function addPair(f,k,src,auto){
     keyMap=await processKey(k,say).catch(()=>null);
     const kk=await processFile(k,say,true);
     if(kk.det&&kk.tasks.length>=t.tasks.length)t.tasks.forEach((x,i)=>x.key=kk.tasks[i].img);
+    else if(kk.pageImgs&&keyMap){
+      /* Nejde spárovat úlohu s klíčem 1:1 (rozdílný počet), ale z klíče víme
+         na které straně je odpověď pro dané číslo úlohy – ukážeme jen tu
+         stránku, místo celého klíče. */
+      t.tasks.forEach(x=>{
+        const nums=Object.keys(keyMap).filter(nk=>nk===String(x.n)||nk.indexOf(x.n+'.')===0);
+        const pg=nums.map(nk=>keyMap[nk].page).find(p=>p!=null);
+        if(pg!=null&&kk.pageImgs[pg-1])x.key=kk.pageImgs[pg-1];
+      });
+      if(!t.tasks.some(x=>x.key))keyPages=kk.pageImgs;
+    }
     else keyPages=kk.pageImgs;
   }
   const o={id:Date.now()+Math.random().toString(36).slice(2,6),src:src||'',auto:!!auto,name:f.name.replace(/\.pdf$/i,'').replace(/_zadani/i,''),year:(f.name.match(/20\d\d/)||['?'])[0],tasks:t.tasks,keyPages,keyMap,det:t.det};
