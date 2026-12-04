@@ -71,6 +71,25 @@
   }
 
   /* ---------- engine (ink-on) ---------- */
+  /* velké soubory jsou v repu rozdělené na kousky (.p0, .p1, …); tady se při stažení slepí zpátky */
+  var PARTS = {};
+  PARTS[MODEL + 'decoder_int8.onnx'] = [2, 'application/octet-stream'];
+  PARTS[ORT_DIST + 'ort-wasm-simd-threaded.wasm'] = [5, 'application/wasm'];
+  var realFetch = W.fetch.bind(W);
+  W.fetch = function (u, o) {
+    var url = typeof u === 'string' ? u : (u && u.url);
+    var p = url && PARTS[url];
+    if (!p) return realFetch(u, o);
+    return (async function () {
+      var bufs = [];
+      for (var i = 0; i < p[0]; i++) {
+        var r = await realFetch(url + '.p' + i);
+        if (!r.ok) throw new Error('chybí část ' + i);
+        bufs.push(await r.arrayBuffer());
+      }
+      return new Response(new Blob(bufs), { status: 200, headers: { 'Content-Type': p[1] } });
+    })();
+  };
   var TIPS = ['Chystám tabuli…', 'Brousím tužku…', 'Ladím pero…', 'Rozcvičuju mozek…', 'Připravuju se luštit tvůj rukopis…', 'Ještě chvilku, pak už píšeš…'];
   var EP = null, chain = Promise.resolve();
   var statusCb = [];
