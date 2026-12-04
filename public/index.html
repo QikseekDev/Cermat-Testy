@@ -106,6 +106,14 @@ details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13
 .spin{width:44px;height:44px;border:5px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 #loader .pbar{height:8px}
+.ldtip{font-size:15px;font-weight:700;color:var(--text);min-height:22px}
+.fsw{position:relative}
+button.fsb{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.65);color:#fff;border:0;padding:6px 10px;font-size:13px;border-radius:6px}
+.fsov{position:fixed;inset:0;z-index:400;background:#111;display:flex;flex-direction:column}
+.fsbar{display:flex;gap:8px;justify-content:flex-end;padding:10px;padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.fsbar button{background:#333;color:#fff;border:0;padding:8px 14px;font-size:14px}
+.fsbox{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+.fsbox img{width:100%;max-width:none;display:block;background:#fff}
 </style>
 <script>
 (function(){
@@ -129,10 +137,10 @@ details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13
   });
 })();
 </script>
-<script type="importmap">{"imports":{"onnxruntime-web":"https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/dist/ort.wasm.min.mjs"}}</script>
+<script type="importmap">{"imports":{"onnxruntime-web":"./vendor/ort/ort.wasm.min.mjs"}}</script>
 </head>
 <body>
-<div id="loader" class="hide"><div class="box"><div class="spin"></div><h1>Načítám testy</h1><div class="pbar"><i id="ldBar"></i></div><div class="muted" id="ldCnt"></div><div class="muted" id="ldMsg"></div></div></div>
+<div id="loader" class="hide"><div class="box"><div class="spin"></div><h1>Načítám testy</h1><div class="pbar"><i id="ldBar"></i></div><div class="muted" id="ldCnt"></div><div class="ldtip" id="ldTip"></div><div class="muted" id="ldMsg"></div></div></div>
 <div class="wrap">
   <div class="top"><div class="bar"><div class="fill" id="fill"></div></div><div class="stat"><span id="xp">0</span> XP</div><button id="theme" class="ghost" title="Motiv: automaticky / světlý / tmavý">Auto</button></div>
 
@@ -144,7 +152,7 @@ details.kd summary{cursor:pointer;color:var(--blue);font-weight:700;font-size:13
       <label class="f">Klíč správných řešení (PDF, nepovinné)<input type="file" id="fKey" accept="application/pdf"></label>
       <label class="f">Záznamový arch (PDF, nepovinné – pro rýsování v režimu Celý test)<input type="file" id="fArch" accept="application/pdf"></label>
       <button id="add">Přidat do knihovny</button>
-      <div class="muted">Nebo vyber celou složku <b>cermat/</b> – dvojice <i>…_zadani.pdf</i> + <i>…_reseni.pdf</i> (a volitelně <i>…_arch.pdf</i>) se spárují podle jména. Složka <b>cermat/</b> vedle tohoto souboru se načte sama, když stránku otevřeš přes server (např. <code>python -m http.server</code>).</div>
+      <div class="muted">Nebo vyber celou složku s testy: dvojice <i>…_zadani.pdf</i> + <i>…_reseni.pdf</i> (a případně <i>…_arch.pdf</i>) se spárují podle jména.</div>
       <label class="f">Složka s testy<input type="file" id="fDir" webkitdirectory multiple></label>
       <div class="muted" id="msg"></div>
     </div>
@@ -402,7 +410,7 @@ async function processFile(file,say,keepPages){
   /* První strana zadání (pokyny) se vůbec nenačítá – ani nerenderuje, ani nečte. Jinak se posune číslování stran/úloh. */
   const first=pdf.numPages>1?2:1;
   const res=await pool(Array.from({length:pdf.numPages-first+1},(_,i)=>i+first),PAGE_CONC,async p=>{
-    say(file.name+': strana '+p+' z '+pdf.numPages);
+    say('Čtu zadání… strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
     const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
     await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
@@ -482,7 +490,7 @@ async function processKey(file,say){
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
   const items=[],cv={};
   const res=await pool(pageNums(pdf.numPages),PAGE_CONC,async p=>{
-    say(file.name+': čtu klíč, strana '+p+' z '+pdf.numPages);
+    say('Čtu klíč řešení… strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
     const cc=document.createElement('canvas');cc.width=vp.width;cc.height=vp.height;
     await page.render({canvasContext:cc.getContext('2d'),viewport:vp}).promise;
@@ -552,7 +560,7 @@ async function processArch(file,say){
   const lead=t=>{const m=t.match(/^(\d{1,2})(?=\s|$)/);return m?+m[1]:0};
   const res=await pool(pageNums(pdf.numPages),PAGE_CONC,async p=>{
     const part={};
-    say(file.name+': čtu arch, strana '+p+' z '+pdf.numPages);
+    say('Čtu záznamový arch… strana '+p+' z '+pdf.numPages);
     const page=await pdf.getPage(p),vp=page.getViewport({scale:2});
     /* 1) Jen textová vrstva (žádné OCR, žádný render): zjistíme, jestli je na straně vůbec rýsování. */
     const tc=await page.getTextContent(),raw=[];
@@ -603,9 +611,12 @@ async function processArch(file,say){
 
 /* ---- knihovna ---- */
 const say=t=>{$('msg').textContent=t;const l=$('ldMsg');if(l)l.textContent=t};
-const showLoader=n=>{$('loader').classList.remove('hide');$('ldBar').style.width='0';$('ldCnt').textContent='Test 0 z '+n};
+const LD_TIPS=['Rovnám lavice…','Ořezávám tužky…','Hledám kružítko…','Přepočítávám zlomky…','Zkouším, jestli Pythagoras pořád platí…','Otevírám sešit na správné straně…','Kontroluju, jestli má pravítko všechny centimetry…','Rozmotávám sinus a kosinus…','Ještě chvilku, ať je to celé…'];
+let tipT=null;
+const startTips=()=>{const el=$('ldTip');if(!el)return;let i=Math.floor(Math.random()*LD_TIPS.length);el.textContent=LD_TIPS[i];clearInterval(tipT);tipT=setInterval(()=>{i=(i+1)%LD_TIPS.length;el.textContent=LD_TIPS[i]},2200)};
+const showLoader=n=>{startTips();$('loader').classList.remove('hide');$('ldBar').style.width='0';$('ldCnt').textContent='Test 0 z '+n};
 const loaderStep=(d,n)=>{$('ldBar').style.width=Math.round(d/n*100)+'%';$('ldCnt').textContent='Test '+Math.min(d+1,n)+' z '+n};
-const hideLoader=()=>$('loader').classList.add('hide');
+const hideLoader=()=>{clearInterval(tipT);$('loader').classList.add('hide')};
 function renderLib(){
   $('list').innerHTML=lib.length?'':'Zatím prázdná.';
   lib.forEach(o=>{
@@ -675,17 +686,17 @@ async function importItems(items,auto){
       const [tf,kf,af]=await Promise.all([j.ti.get(),j.ki?j.ki.get():null,j.ai?j.ai.get():null]);
       await addPair(tf,kf,j.pk,auto,af,{files:j.files,sig});n++;
       if(n===1)hideLoader(); /* aplikace jde používat hned po prvním testu, zbytek se dočte na pozadí */}
-    catch(e){say('Nepodařilo se zpracovat '+j.ti.name+': '+(e.message||e))}
+    catch(e){say('Tenhle test se nepodařilo načíst: '+j.ti.name)}
     loaderStep(++done,todo);
   });
   hideLoader();
-  if(!n)say(tests.length?'Všechny testy ze složky už v knihovně jsou.':'Ve složce nejsou soubory *_zadani.pdf.');
+  if(!n)say(tests.length?'Všechny testy ze složky už v knihovně jsou.':'Ve složce nejsou žádné testy (soubory končící _zadani.pdf).');
 }
 $('add').onclick=async()=>{
   const f=$('fTest').files[0],k=$('fKey').files[0];
   if(!f){say('Nejdřív vyber PDF s testem.');return}
   $('add').disabled=true;
-  try{await addPair(f,k,pairKey(f.name),false,$('fArch').files[0]||null)}catch(e){say('Soubor se nepodařilo přečíst: '+(e.message||e))}
+  try{await addPair(f,k,pairKey(f.name),false,$('fArch').files[0]||null)}catch(e){say('Tenhle soubor se nepodařilo přečíst. Zkus jiné PDF.')}
   $('add').disabled=false;
 };
 $('fDir').onchange=async()=>{
@@ -723,7 +734,7 @@ async function autoLoad(){
   stale.forEach(o=>dbDel(o.id));lib=lib.filter(o=>!stale.includes(o));
   const old=lib.filter(o=>!o.auto&&keys.has(o.src));
   old.forEach(o=>dbDel(o.id));lib=lib.filter(o=>!old.includes(o));renderLib();
-  say('Načítám testy ze složky cermat/…');
+  say('Připravuju testy…');
   await importItems(names.map(n=>({name:n,get:async()=>{
     const r=await fetch('cermat/'+encodeURIComponent(n));
     if(!r.ok)throw new Error('HTTP '+r.status);
@@ -1189,6 +1200,29 @@ $('startFull').onclick=()=>{const o=lib.find(x=>'t:'+x.id===$('yearSel').value);
 $('startExam').onclick=()=>startExam(lib.find(o=>o.id===$('testSel').value),$('timed').checked);
 setMode(ls('cm_mode')||'train');
 
+/* ---- zadání na celou obrazovku ---- */
+function openFs(src){
+  const m=document.createElement('div');m.className='fsov';
+  m.innerHTML='<div class="fsbar"><button type="button" data-z="-">−</button><button type="button" data-z="+">+</button><button type="button" id="fsx">Zavřít ✕</button></div><div class="fsbox"><img alt="Zadání"></div>';
+  const img=m.querySelector('img');img.src=src;let z=100;
+  const set=v=>{z=Math.min(400,Math.max(60,v));img.style.width=z+'%'};
+  m.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>set(z+(b.dataset.z==='+'?25:-25)));
+  const key=e=>{if(e.key==='Escape')close()};
+  const onfs=()=>{if(!document.fullscreenElement&&m.isConnected)close()};
+  function close(){document.removeEventListener('keydown',key);document.removeEventListener('fullscreenchange',onfs);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});m.remove();document.body.style.overflow=''}
+  document.addEventListener('keydown',key);document.addEventListener('fullscreenchange',onfs);
+  m.querySelector('#fsx').onclick=close;
+  document.body.appendChild(m);document.body.style.overflow='hidden';
+  if(m.requestFullscreen)m.requestFullscreen().catch(()=>{});
+}
+function wrapFs(root){
+  root.querySelectorAll('img.pg[alt="Zadání úlohy"],img.pg[alt="Společné zadání"]').forEach(im=>{
+    if(im.dataset.fs)return;im.dataset.fs='1';
+    const w=document.createElement('div');w.className='fsw';im.parentNode.insertBefore(w,im);w.appendChild(im);
+    const b=document.createElement('button');b.type='button';b.className='fsb';b.title='Celá obrazovka';b.textContent='⛶ Zvětšit';b.onclick=()=>openFs(im.src);w.appendChild(b);
+  });
+}
+new MutationObserver(()=>wrapFs($('quiz'))).observe($('quiz'),{childList:true,subtree:true});
 if(window.HW)HW.onToggle=()=>{if(ex&&$('exBody'))showEx()};
 dbAll().then(a=>{lib=a;renderLib();autoLoad()});
 renderLib();

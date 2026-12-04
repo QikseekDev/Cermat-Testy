@@ -5,9 +5,10 @@
 (function () {
   'use strict';
   var W = window;
-  var INK_URL = 'https://cdn.jsdelivr.net/npm/ink-on@0.1.0/dist-lib/core.js';
-  var ORT_DIST = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/dist/';
-  var MODEL = 'https://cdn.jsdelivr.net/gh/kimseungdae/ink-on@2585994ee11fe2ed98065c555c4aae8ee9096209/public/models/comer/';
+  var HERE = new URL('./', location.href).href;
+  var INK_URL = HERE + 'vendor/ink-on/core.js';
+  var ORT_DIST = HERE + 'vendor/ort/';
+  var MODEL = HERE + 'models/comer/';
   var KEY = 'cm_hw';
   var S = { on: false, yn: 'x', mode: 'number', delay: 1000, palm: true };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -70,12 +71,15 @@
   }
 
   /* ---------- engine (ink-on) ---------- */
+  var TIPS = ['Chystám tabuli…', 'Brousím tužku…', 'Ladím pero…', 'Rozcvičuju mozek…', 'Připravuju se luštit tvůj rukopis…', 'Ještě chvilku, pak už píšeš…'];
   var EP = null, chain = Promise.resolve();
   var statusCb = [];
   var say = function (m) { statusCb.forEach(function (f) { try { f(m); } catch (e) {} }); };
   function engine() {
     if (!EP) EP = (async function () {
-      say('Načítám rozpoznávání písma (~7 MB, jen poprvé)…');
+      var tipI = 0, iv = setInterval(function () { say(TIPS[++tipI % TIPS.length]); }, 1800);
+      say(TIPS[0]);
+      try {
       var ort = await import('onnxruntime-web');
       ort.env.wasm.wasmPaths = ORT_DIST;
       var core = await import(INK_URL);
@@ -84,9 +88,10 @@
       var mem = navigator.deviceMemory || 4;
       var eng = new core.InferenceEngine({ encoderUrl: MODEL + 'encoder_int8.onnx', decoderUrl: MODEL + 'decoder_int8.onnx', beamWidth: mem <= 2 ? 1 : 2, executionProvider: 'wasm' });
       await eng.init();
-      say('Rozpoznávání je připravené.');
+      say('Hotovo, můžeš psát.');
       return { core: core, vocab: vocab, eng: eng };
-    })().catch(function (e) { EP = null; say('Rozpoznávání se nepodařilo načíst: ' + (e && e.message || e)); throw e; });
+      } finally { clearInterval(iv); }
+    })().catch(function (e) { EP = null; say('Psaní rukou se teď nepodařilo připravit. Zkus to později, nebo piš klávesnicí.'); throw e; });
     return EP;
   }
   /* tahy [[x,y],…] -> formát ink-on, zvětšeno/zmenšeno na výšku ~110 px (jako trénovací data) */
@@ -181,7 +186,7 @@
     inp.dataset.hw = '1'; opt = opt || {};
     var wrap = document.createElement('div'); wrap.className = 'hwpad' + (opt.popover ? ' hide' : '');
     wrap.innerHTML = '<div class="hwbar"><span class="hwst">Piš rukou do rámečku</span>' + btn('Zpět', 'undo') + btn('Smazat', 'clear') + (opt.popover ? btn('Hotovo', 'done') : btn('⌨ Klávesnice', 'kb')) + '</div>';
-    var timer = null, myTok = 0;
+    var timer = null, myTok = 0, busy = false;
     var st = wrap.querySelector('.hwst');
     var pad = makePad({ W: 1000, H: 240, onEnd: arm });
     wrap.insertBefore(pad.c, wrap.firstChild);
@@ -193,15 +198,16 @@
     async function run() {
       var strokes = pad.strokes(), tok = ++myTok;
       if (!strokes.length) { put(''); st.textContent = 'Piš rukou do rámečku'; return; }
-      st.textContent = 'Rozpoznávám…';
+      st.textContent = 'Luštím…'; busy = true;
       try {
         var t = await recognize(strokes, opt.mode);
         if (tok !== myTok) return;
         if (t) { put(t); st.textContent = 'Rozpoznáno: ' + t + ' (oprav klávesnicí, když je to špatně)'; }
         else st.textContent = 'Nepoznal jsem to. Zkus psát větší, nebo použij klávesnici.';
-      } catch (e) { st.textContent = 'Rozpoznávání není k dispozici. Použij klávesnici (⌨).'; }
+      } catch (e) { st.textContent = 'Rozpoznávání teď nejde. Použij klávesnici (⌨).'; }
+      finally { if (tok === myTok) busy = false; }
     }
-    statusCb.push(function (m) { if (st.textContent === 'Rozpoznávám…') st.textContent = m; });
+    statusCb.push(function (m) { if (busy) st.textContent = m; });
     wrap.addEventListener('click', function (e) {
       var a = e.target && e.target.dataset && e.target.dataset.a; if (!a) return;
       if (a === 'undo') { pad.undo(); arm(); }
@@ -339,11 +345,11 @@
       + '<div class="hwrow">Ano/Ne a DOBŘE/ŠPATNĚ: jak se vybraná odpověď zobrazí<div class="seg" id="hwYn"><button type="button" data-v="x">Křížek (X)</button><button type="button" data-v="circle">Kroužek</button></div>'
       + '<small>Na políčko stačí nakreslit cokoli (X, kroužek, čárku). Vybere se to, kam jsi kreslil nejvíc. Možnosti a)–F) se zobrazí zakroužkované. Klepnutí funguje dál.</small></div>'
       + '<div class="hwrow">Co se píše do polí s odpovědí<div class="seg" id="hwMode"><button type="button" data-v="number">Čísla a zlomky</button><button type="button" data-v="auto">Vše (písmena, výrazy)</button></div>'
-      + '<small>Čísla jsou přesnější. Rozpoznávání je naučené na matematické zápisy, českým slovům nerozumí.</small></div>'
+      + '<small>Čísla jsou přesnější. Rozumí matematickému zápisu, české slovo nepozná.</small></div>'
       + '<div class="hwrow"><span>Prodleva před rozpoznáním: <b id="hwDv"></b> s</span><input type="range" id="hwDelay" min="500" max="2500" step="100"></div>'
       + '<label class="chk"><input type="checkbox" id="hwPalm"> Ignorovat dlaň (dotyk), když píšu perem</label>'
       + '<div class="muted" id="hwStat" style="font-size:12px"></div>'
-      + '<div class="row"><button type="button" class="ghost" id="hwLoad">Načíst model teď</button><button type="button" id="hwClose">Hotovo</button></div></div>';
+      + '<div class="row"><button type="button" class="ghost" id="hwLoad">Připravit psaní teď</button><button type="button" id="hwClose">Hotovo</button></div></div>';
     document.body.appendChild(m);
     var q = function (s) { return m.querySelector(s); };
     q('#hwOn').checked = S.on; q('#hwPalm').checked = S.palm; q('#hwDelay').value = S.delay; q('#hwDv').textContent = (S.delay / 1000).toFixed(1);
