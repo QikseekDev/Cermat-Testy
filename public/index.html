@@ -184,11 +184,11 @@ button.fsb{position:absolute;right:8px;top:8px;background:rgba(0,0,0,.65);color:
       <div id="list" class="muted">Zatím prázdná.</div>
       <div class="seg" id="modeSeg"><button type="button" data-m="train">Procvičování</button><button type="button" data-m="exam">Celý test</button></div>
       <div id="trainBox" class="col">
-        <div class="muted">Cesta jako v Duolingu: každý test je jeden uzel. Hotové testy svítí zeleně a skóre se ti ukládá.</div>
+        <div class="muted">Cesta jako v Duolingu: klikni na uzel a trénink hned začne – 5 náhodných úloh z každého testu, promíchaně. Hotové testy svítí zeleně a skóre se ti ukládá.</div>
         <div id="path" class="path"></div>
         <div id="pathInfo" class="pinfo hide"></div>
         <label class="f">Test<select id="yearSel"></select></label>
-        <button id="start">Začít trénink (10 úloh)</button>
+        <button id="start">Začít trénink (5 úloh z každého testu)</button>
         <button id="startFull" class="ghost hide" type="button" style="padding:11px 14px;font-size:14px"></button>
       </div>
       <div id="examBox" class="col hide">
@@ -836,9 +836,9 @@ function showPathInfo(o){
   meta.push(o.tasks.length+(o.det?' úloh':' stran'));
   meta.push('hotovo '+s.done+' / '+s.tot);
   if(s.done)meta.push(s.pct+' % správně');
-  el.innerHTML='<b>'+esc(o.name)+'</b><div class="pmeta">'+meta.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div><button type="button" id="piStart">Začít trénink (10 úloh)</button>';
+  el.innerHTML='<b>'+esc(o.name)+'</b><div class="pmeta">'+meta.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div><button type="button" id="piStart">Začít trénink (5 úloh z každého testu)</button>';
   el.classList.remove('hide');
-  $('piStart').onclick=()=>startTrain(x=>x.id===o.id);
+  $('piStart').onclick=()=>startTrain();
 }
 function renderPath(){
   const el=$('path');if(!el)return;
@@ -870,16 +870,25 @@ function renderPath(){
   el.querySelectorAll('.pnode').forEach(b=>b.onclick=()=>{
     pathSel=b.dataset.id;const o=lib.find(x=>x.id===pathSel);
     const v='t:'+pathSel;$('yearSel').value=v;if(typeof syncFull==='function')syncFull();
-    renderPath();showPathInfo(o);
+    renderPath();showPathInfo(o);startTrain();
   });
   showPathInfo(lib.find(o=>o.id===pathSel));
 }
+/* ---- smíchaný trénink: 5 náhodných úloh z každého testu, bez dělení po testech ---- */
+const PER_TEST=5;
+function shuf(a){const r=a.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
+function mixRun(tests){
+  const lists=tests.map(o=>shuf(o.tasks).slice(0,PER_TEST).map(t=>({...t,src:srcKey(o),name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap}))).filter(l=>l.length);
+  const out=[];
+  while(lists.some(l=>l.length))shuf(lists.filter(l=>l.length)).forEach(l=>out.push(l.pop()));
+  return out;
+}
 function startTrain(filter){
-  let pool=[];
-  lib.filter(filter||(()=>true)).forEach(o=>o.tasks.forEach(t=>pool.push({...t,src:srcKey(o),name:o.name,year:o.year,keyPages:o.keyPages,keyMap:o.keyMap})));
-  if(!pool.length){say('Nejdřív přidej alespoň jeden test.');return}
-  run=pool.sort(()=>Math.random()-.5).slice(0,10);idx=0;runOk=0;runXp=0;lives=5;setLives();
-  $('home').classList.add('hide');$('quiz').classList.remove('hide');show();
+  const tests=lib.filter(filter||(()=>true));
+  const run2=mixRun(tests);
+  if(!run2.length){say('Nejdřív přidej alespoň jeden test.');return}
+  run=run2;idx=0;runOk=0;runXp=0;lives=5;setLives();
+  $('home').classList.add('hide');$('quiz').classList.remove('hide');window.scrollTo(0,0);show();
 }
 $('start').onclick=()=>{
   const y=$('yearSel').value;
